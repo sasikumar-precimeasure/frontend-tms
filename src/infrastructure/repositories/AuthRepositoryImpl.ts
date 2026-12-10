@@ -6,6 +6,7 @@ import type {
   LoginResponse,
   ForgotPasswordRequest,
   SetPasswordRequest,
+  ChangePasswordRequest,
   ApiResponse,
 } from '../../domain/entities/User';
 
@@ -31,6 +32,11 @@ export class AuthRepositoryImpl implements AuthRepository {
 
   async setPassword(data: SetPasswordRequest): Promise<ApiResponse> {
     const response = await this.apiClient.post<ApiResponse>('/tms/api/auth/reset-password', data);
+    return response.data;
+  }
+
+  async changePassword(data: ChangePasswordRequest): Promise<ApiResponse> {
+    const response = await this.apiClient.post<ApiResponse>('/tms/api/users/me/password', data);
     return response.data;
   }
 

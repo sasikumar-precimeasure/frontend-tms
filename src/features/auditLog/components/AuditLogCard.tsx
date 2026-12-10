@@ -25,6 +25,8 @@ const EVENT_TYPE_LABELS: Record<AuditEventType, string> = {
   USER_DELETED: 'User Deleted',
   ROLE_CREATED: 'Role Created',
   ROLE_DELETED: 'Role Deleted',
+  PASSWORD_CHANGED: 'Password Changed',
+  PASSWORD_RESET_BY_ADMIN: 'Password Reset by Admin',
 };
 
 // Tone groups: user-initiated device writes (blue), mail/threshold system
@@ -49,6 +51,8 @@ const EVENT_TYPE_TONE: Record<AuditEventType, string> = {
   USER_DELETED: 'bg-status-critical-soft text-status-critical',
   ROLE_CREATED: 'bg-surface-100 text-surface-600',
   ROLE_DELETED: 'bg-status-critical-soft text-status-critical',
+  PASSWORD_CHANGED: 'bg-surface-100 text-surface-600',
+  PASSWORD_RESET_BY_ADMIN: 'bg-surface-100 text-surface-600',
 };
 
 function formatTimestamp(iso: string): string {

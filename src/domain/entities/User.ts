@@ -67,6 +67,13 @@ export interface SetPasswordRequest {
   token: string;
 }
 
+// -- Change own password (logged in) --
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 // -- Refresh Token --
 export interface RefreshTokenRequest {
   refreshToken: string;

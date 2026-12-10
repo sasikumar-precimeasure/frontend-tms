@@ -152,6 +152,21 @@ export const TmsAppLayout = () => {
             {theme === 'dark' ? 'Light mode' : 'Dark mode'}
           </button>
 
+          <NavLink
+            to="/change-password"
+            className={({ isActive }) =>
+              `w-full px-3 py-2 rounded-md text-sm font-medium transition flex items-center gap-2 ${
+                isActive ? 'bg-primary text-white' : 'hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            <svg viewBox="0 0 20 20" width={16} height={16} fill="none" aria-hidden>
+              <rect x="4" y="9" width="12" height="8.5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M7 9V6.5a3 3 0 016 0V9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            Change password
+          </NavLink>
+
           <button
             onClick={handleLogout}
             className="w-full px-3 py-2 mb-1 rounded-md text-sm font-medium hover:bg-white/10 transition flex items-center gap-2"

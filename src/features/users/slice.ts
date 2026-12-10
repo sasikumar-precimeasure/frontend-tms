@@ -76,6 +76,19 @@ export const updateUserAsync = createAsyncThunk<User, UpdateUserRequest, { extra
   }
 );
 
+// Administrator sets another user's password (PUT /tms/api/users/{id}/password,
+// gated on Users-menu write permission). Ends that user's sessions.
+export const resetUserPasswordAsync = createAsyncThunk<
+  void,
+  { id: number; newPassword: string },
+  { extra: Dependencies }
+>('users/resetPassword', async ({ id, newPassword }, { extra }) => {
+  await extra.infrastructure.apiClient.put(`/tms/api/users/${id}/password`, {
+    newPassword,
+    confirmPassword: newPassword,
+  });
+});
+
 export const setUserStatusAsync = createAsyncThunk<User, { id: number; enabled: boolean }, { extra: Dependencies }>(
   'users/setStatus',
   async ({ id, enabled }, { extra }) => {

@@ -22,7 +22,9 @@ export type AuditEventType =
   | 'USER_STATUS_CHANGED'
   | 'USER_DELETED'
   | 'ROLE_CREATED'
-  | 'ROLE_DELETED';
+  | 'ROLE_DELETED'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET_BY_ADMIN';
 
 export interface RecordAuditEventRequest {
   eventType: AuditEventType;

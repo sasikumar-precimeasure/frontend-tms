@@ -6,6 +6,7 @@ import type {
   LoginCredentials,
   ForgotPasswordRequest,
   SetPasswordRequest,
+  ChangePasswordRequest,
   ApiResponse,
 } from '../../domain/entities/User';
 import type { Dependencies } from '../../app/dependencies';
@@ -95,6 +96,25 @@ export const setPasswordAsync = createAsyncThunk<
   try {
     const auth = extra.auth();
     const response = await auth.setPasswordUseCase.execute(data);
+    if (!response.success) {
+      return rejectWithValue(response.message);
+    }
+    return response;
+  } catch (error: unknown) {
+    return rejectWithValue(extractErrorMessage(error));
+  }
+});
+
+// -- Change own password (logged in) --
+// No reducer cases on purpose: ChangePasswordPage shows its own progress and
+// error, and logs the user out on success (the backend ends every session).
+export const changePasswordAsync = createAsyncThunk<
+  ApiResponse,
+  ChangePasswordRequest,
+  { extra: Dependencies }
+>('auth/changePassword', async (data, { extra, rejectWithValue }) => {
+  try {
+    const response = await extra.auth().authRepository.changePassword(data);
     if (!response.success) {
       return rejectWithValue(response.message);
     }

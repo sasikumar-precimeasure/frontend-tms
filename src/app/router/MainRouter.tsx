@@ -1,5 +1,8 @@
 import { Route, createBrowserRouter, createRoutesFromElements, Navigate } from 'react-router-dom';
 import { LoginPage } from '../../features/auth/pages/LoginPage';
+import { ResetPasswordPage } from '../../features/auth/pages/ResetPasswordPage';
+import ChangePasswordPage from '../../features/auth/pages/ChangePasswordPage';
+import { ProtectedRoute } from '../../shared/components/ProtectedRoute';
 import { TmsAppLayout } from '../../shared/components/TmsAppLayout';
 import { RequirePermission } from '../../shared/components/RequirePermission';
 import DashboardPage from '../../features/dashboard/DashboardPage';
@@ -16,6 +19,8 @@ const MainRouter = createBrowserRouter(
       {/* Public Routes */}
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/login" element={<LoginPage />} />
+      {/* Link target of the Forgot Password email (backend ForgotPasswordUseCase). */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Side menu shell (Dashboard / Settings / Members / Audit Log) - each
           admin section is wrapped in RequirePermission so a typed-in or
@@ -24,9 +29,20 @@ const MainRouter = createBrowserRouter(
           and Roles share one "Members" page (see MembersPage) with tabs,
           each tab independently gated on its own menu permission - so
           /members itself is reachable with either Users or Roles read
-          access, matching MembersPage's own tab-visibility logic. */}
-      <Route element={<TmsAppLayout />}>
+          access, matching MembersPage's own tab-visibility logic.
+          ProtectedRoute sends anyone without a token to /login; main.tsx
+          hydrates the token from storage before the first render, so a
+          page refresh keeps a logged-in user where they were. */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <TmsAppLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route path="/dashboard" element={<DashboardPage />} />
+        {/* Every logged-in user, no menu permission needed. */}
+        <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/settings"
           element={

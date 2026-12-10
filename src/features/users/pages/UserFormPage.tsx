@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks';
-import { fetchUsersAndRolesAsync, createUserAsync, updateUserAsync } from '../slice';
+import { fetchUsersAndRolesAsync, createUserAsync, updateUserAsync, resetUserPasswordAsync } from '../slice';
 import { showToast } from '../../toast/slice';
 import { ConfirmSaveDialog } from '../../../shared/components/ConfirmSaveDialog';
 import { ADMIN_UI } from '../../../shared/theme/adminUiStyles';
@@ -51,9 +51,9 @@ function TextField(props: React.InputHTMLAttributes<HTMLInputElement>) {
 }
 
 // /users/new (create) and /users/:id/edit (update) share this one page -
-// userName and password are only collected on create (the backend has no
-// change-username/change-own-password-via-this-screen endpoints; a real
-// admin resets a forgotten password via the existing forgot-password flow).
+// userName is only collected on create. Password is required on create; on
+// edit it's optional and, when filled in, sets that user's password through
+// the admin reset endpoint (which also ends their sessions).
 const UserFormPage = () => {
   const { id } = useParams<{ id: string }>();
   const isEditing = id !== undefined;
@@ -99,6 +99,9 @@ const UserFormPage = () => {
     if (!isEditing && values.userName.trim() === '') nextErrors.userName = 'Username is required';
     if (!isValidEmail(values.email)) nextErrors.email = 'Please enter a valid email';
     if (!isEditing && values.password.trim().length < 6) nextErrors.password = 'Password must be at least 6 characters';
+    if (isEditing && values.password !== '' && values.password.trim().length < 6) {
+      nextErrors.password = 'Password must be at least 6 characters';
+    }
     setFieldErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -120,7 +123,10 @@ const UserFormPage = () => {
             roleId: values.roleId,
           })
         ).unwrap();
-        dispatch(showToast('User updated successfully'));
+        if (values.password !== '') {
+          await dispatch(resetUserPasswordAsync({ id: existingUser.id, newPassword: values.password })).unwrap();
+        }
+        dispatch(showToast(values.password !== '' ? 'User and password updated' : 'User updated successfully'));
       } else {
         await dispatch(
           createUserAsync({
@@ -199,16 +205,15 @@ const UserFormPage = () => {
               placeholder="Enter full name"
             />
           </Field>
-          {!isEditing && (
-            <Field label="Password" required error={fieldErrors.password}>
-              <TextField
-                type="password"
-                value={values.password}
-                onChange={(e) => setValues({ ...values, password: e.target.value })}
-                placeholder="At least 6 characters"
-              />
-            </Field>
-          )}
+          <Field label={isEditing ? 'New Password' : 'Password'} required={!isEditing} error={fieldErrors.password}>
+            <TextField
+              type="password"
+              autoComplete="new-password"
+              value={values.password}
+              onChange={(e) => setValues({ ...values, password: e.target.value })}
+              placeholder={isEditing ? 'Leave blank to keep the current password' : 'At least 6 characters'}
+            />
+          </Field>
           <Field label="Email" required error={fieldErrors.email}>
             <TextField
               type="email"
