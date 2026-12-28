@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import bradkenLogo from '../../../assets/bradken_logo.webp';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks';
@@ -50,7 +51,10 @@ export const ResetPasswordPage = () => {
     <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-blue-50 to-cyan-100" style={{ colorScheme: 'light' }}>
       <div className="w-full max-w-md bg-white rounded-xl sm:rounded-2xl shadow-lg p-6 sm:p-8">
         <div className="text-center mb-6">
-          <span className="text-2xl sm:text-3xl font-bold text-gray-800">TMS</span>
+          <div className="flex justify-center mb-3 sm:mb-4">
+            <img src={bradkenLogo} alt="Bradken" className="h-20 sm:h-24 w-auto object-contain" />
+          </div>
+          <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Monitoring System</span>
           <p className="text-sm text-gray-600 mt-2">Set a new password</p>
         </div>
 

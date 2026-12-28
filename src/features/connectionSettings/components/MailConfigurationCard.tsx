@@ -122,15 +122,30 @@ function SenderSettingsSection() {
         </div>
         <div>
           <label className="block text-xs font-medium text-surface-500 mb-1">
-            Password {sender.senderEmail && <span className="normal-case text-surface-400">(leave blank to keep current)</span>}
+            Password{' '}
+            <span className="normal-case text-surface-400">
+              (optional{sender.senderEmail ? ' - leave blank to keep current' : ''})
+            </span>
           </label>
           <input
             type="password"
-            value={draft.password}
+            value={draft.clearPassword ? '' : draft.password}
             onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-            placeholder={sender.senderEmail ? '••••••••' : undefined}
-            className="w-full px-2.5 py-1.5 text-sm border border-surface-300 rounded-md"
+            disabled={draft.clearPassword}
+            placeholder={draft.clearPassword ? 'No password' : sender.senderEmail ? '••••••••' : undefined}
+            className="w-full px-2.5 py-1.5 text-sm border border-surface-300 rounded-md disabled:bg-surface-100"
           />
+          {sender.senderEmail && (
+            <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-surface-500">
+              <input
+                type="checkbox"
+                checked={draft.clearPassword ?? false}
+                onChange={(e) => setDraft({ ...draft, clearPassword: e.target.checked, password: '' })}
+                className="w-3.5 h-3.5 accent-primary"
+              />
+              Remove saved password (mail server needs no login)
+            </label>
+          )}
         </div>
         <div className="flex items-end gap-2 pb-1.5">
           <input
@@ -141,7 +156,7 @@ function SenderSettingsSection() {
             className="w-4 h-4 accent-primary"
           />
           <label htmlFor="enable-ssl" className="text-sm text-surface-600">
-            Enable SSL
+            Enable SSL <span className="text-xs text-surface-400">(optional)</span>
           </label>
         </div>
       </div>

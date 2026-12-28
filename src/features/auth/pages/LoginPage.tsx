@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import bradkenLogo from '../../../assets/bradken_logo.webp';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks';
@@ -99,8 +100,9 @@ export const LoginPage = () => {
       <div className="w-full lg:w-1/2 min-h-screen flex items-center justify-center px-4 sm:px-6 md:px-8 py-6 sm:py-12 bg-gradient-to-br from-blue-50 to-cyan-100">
         <div className="w-full max-w-md my-auto">
           <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg p-6 sm:p-8">
-            <div className="flex items-center justify-center gap-2 sm:gap-3 mb-6 sm:mb-8">
-              <span className="text-2xl sm:text-3xl font-bold text-gray-800">TMS</span>
+            <div className="flex flex-col items-center justify-center gap-3 sm:gap-4 mb-6 sm:mb-8">
+              <img src={bradkenLogo} alt="Bradken" className="h-20 sm:h-24 w-auto object-contain" />
+              <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Monitoring System</span>
             </div>
 
             {error && (
@@ -271,7 +273,7 @@ export const LoginPage = () => {
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gray-900">
         <div className="flex items-center justify-center w-full h-full bg-gradient-to-br from-blue-600 to-blue-800">
           <div className="text-center text-white px-8">
-            <h1 className="text-4xl font-bold mb-3">Temperature Monitoring System</h1>
+            <h1 className="text-4xl font-bold mb-3">Transformer Monitoring System</h1>
             <p className="text-blue-200 text-lg">Monitor conditions anytime, anywhere.</p>
           </div>
         </div>

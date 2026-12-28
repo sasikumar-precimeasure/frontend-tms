@@ -15,8 +15,11 @@ export interface MailSenderSettings {
   senderEmail: string;
   smtpHost: string;
   smtpPort: number;
+  // Optional - blank on save keeps the saved password (never sent back by
+  // the backend); clearPassword removes it, for SMTP servers without login.
   password: string;
   enableSsl: boolean;
+  clearPassword?: boolean;
 }
 
 export const DEFAULT_MAIL_SENDER_SETTINGS: MailSenderSettings = {

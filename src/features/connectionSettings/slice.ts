@@ -1,8 +1,8 @@
 import { createSlice, nanoid } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import type { DeviceType, Transformer, Gateway, SubDevice } from '../../domain/entities/ConnectionSettings';
-import type { RegisterOffsetMap } from '../../domain/entities/TransformerRegisterMap';
-import { DEFAULT_REGISTER_CONFIG } from '../../domain/entities/TransformerRegisterMap';
+import type { RegisterOffsetMap, RegisterScaling, TransformerRegisterConfig } from '../../domain/entities/TransformerRegisterMap';
+import { DEFAULT_REGISTER_CONFIG, DEFAULT_REGISTER_SCALING } from '../../domain/entities/TransformerRegisterMap';
 import type { Device2243OffsetMap } from '../../domain/entities/Device2243RegisterMap';
 import { DEFAULT_2243_REGISTER_CONFIG } from '../../domain/entities/Device2243RegisterMap';
 import type { MailThresholds } from '../../domain/entities/MailSettings';
@@ -15,6 +15,7 @@ function cloneDefaultRegisterConfig() {
     startAddress: DEFAULT_REGISTER_CONFIG.startAddress,
     count: DEFAULT_REGISTER_CONFIG.count,
     offsets: { ...DEFAULT_REGISTER_CONFIG.offsets },
+    scaling: { ...DEFAULT_REGISTER_SCALING },
   };
 }
 
@@ -599,6 +600,25 @@ const connectionSettingsSlice = createSlice({
         offsets[action.payload.field] = action.payload.offset;
       }
     },
+    // IRTCC only: per-device divisors for scaled readings (PT voltages).
+    // Devices saved before scaling existed have none - start from defaults.
+    updateSubDeviceScaling: (
+      state,
+      action: PayloadAction<{
+        trId: string;
+        gatewayId: string;
+        deviceId: string;
+        field: keyof RegisterScaling;
+        divisor: number;
+      }>
+    ) => {
+      const gw = findGateway(state, action.payload.trId, action.payload.gatewayId);
+      const device = gw?.subDevices.find((d) => d.id === action.payload.deviceId);
+      if (device && device.deviceType === 'irtcc') {
+        const config = device.registerConfig as TransformerRegisterConfig;
+        config.scaling = { ...DEFAULT_REGISTER_SCALING, ...config.scaling, [action.payload.field]: action.payload.divisor };
+      }
+    },
     updateSubDeviceMailThresholds: (
       state,
       action: PayloadAction<{ trId: string; gatewayId: string; deviceId: string; thresholds: MailThresholds }>
@@ -665,6 +685,7 @@ export const {
   toggleSubDeviceEnabled,
   updateSubDeviceReadConfig,
   updateSubDeviceRegisterOffset,
+  updateSubDeviceScaling,
   updateSubDeviceMailThresholds,
   setReadingsPushIntervalSeconds,
 } = connectionSettingsSlice.actions;

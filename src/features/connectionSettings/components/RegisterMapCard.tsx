@@ -1,8 +1,9 @@
 import { useAppDispatch } from '../../../app/store/hooks';
 import type { SubDevice } from '../../../domain/entities/ConnectionSettings';
-import type { RegisterOffsetMap, TransformerRegisterConfig } from '../../../domain/entities/TransformerRegisterMap';
+import type { RegisterOffsetMap, RegisterScaling, TransformerRegisterConfig } from '../../../domain/entities/TransformerRegisterMap';
+import { DEFAULT_REGISTER_SCALING } from '../../../domain/entities/TransformerRegisterMap';
 import type { Device2243OffsetMap, Device2243RegisterConfig } from '../../../domain/entities/Device2243RegisterMap';
-import { updateSubDeviceReadConfig, updateSubDeviceRegisterOffset } from '../slice';
+import { updateSubDeviceReadConfig, updateSubDeviceRegisterOffset, updateSubDeviceScaling } from '../slice';
 
 const IRTCC_FIELD_LABELS: Record<keyof RegisterOffsetMap, string> = {
   otiTemperature: 'OTI Temperature',
@@ -13,7 +14,7 @@ const IRTCC_FIELD_LABELS: Record<keyof RegisterOffsetMap, string> = {
   tapPosition: 'Tap Position',
   tapPositionMax: 'Tap Position Max',
   tapCount: 'Tap Count',
-  ptVoltage: 'PT Voltage',
+  ptVoltage: 'PT Secondary Voltage',
   actualPtVoltage: 'Actual PT Voltage',
   operationMode: 'Operation Mode',
   lvBreakerWord: 'LV Breaker — Status Register',
@@ -57,6 +58,13 @@ const IRTCC_FIELD_LABELS: Record<keyof RegisterOffsetMap, string> = {
 const IRTCC_BIT_FIELDS: Set<keyof RegisterOffsetMap> = new Set(['lvBreakerBit', 'hvBreakerBit', 'oltcBit']);
 const IRTCC_FIELD_ORDER = Object.keys(IRTCC_FIELD_LABELS) as (keyof RegisterOffsetMap)[];
 
+// Fields whose raw register value is divided before display - each gets an
+// editable "Calculate by" input under its position.
+const IRTCC_SCALED_FIELDS: Partial<Record<keyof RegisterOffsetMap, keyof RegisterScaling>> = {
+  ptVoltage: 'ptVoltageDivisor',
+  actualPtVoltage: 'actualPtVoltageDivisor',
+};
+
 const DEVICE_2243_FIELD_LABELS: Record<keyof Device2243OffsetMap, string> = {
   otiTemperature: 'OTI Temperature',
   wtiTemperature: 'WTI Temperature',
@@ -96,6 +104,9 @@ export const RegisterMapCard = ({ trId, gatewayId, device }: RegisterMapCardProp
   // union, so `is2243` above doesn't narrow registerConfig's type - safe to
   // cast per-branch since deviceType is checked at runtime.
   const irtccOffsets = !is2243 ? (device.registerConfig as TransformerRegisterConfig).offsets : null;
+  const irtccScaling = !is2243
+    ? { ...DEFAULT_REGISTER_SCALING, ...(device.registerConfig as TransformerRegisterConfig).scaling }
+    : null;
   const offsets2243 = is2243 ? (device.registerConfig as Device2243RegisterConfig).offsets : null;
 
   return (
@@ -196,35 +207,61 @@ export const RegisterMapCard = ({ trId, gatewayId, device }: RegisterMapCardProp
           : irtccOffsets &&
             IRTCC_FIELD_ORDER.map((field) => {
               const isBit = IRTCC_BIT_FIELDS.has(field);
+              const scalingKey = IRTCC_SCALED_FIELDS[field];
               return (
-                <div key={field} className="flex items-center justify-between gap-3 py-1.5">
-                  <span className="text-sm text-surface-600">{IRTCC_FIELD_LABELS[field]}</span>
-                  <div className="flex items-center gap-1.5">
-                    <label className="text-xs font-medium text-surface-500">{isBit ? 'Bit' : 'Position'}</label>
-                    <input
-                      type="number"
-                      min={isBit ? 0 : undefined}
-                      max={isBit ? 15 : undefined}
-                      value={irtccOffsets[field]}
-                      onChange={(e) =>
-                        dispatch(
-                          updateSubDeviceRegisterOffset({
-                            trId,
-                            gatewayId,
-                            deviceId: device.id,
-                            field,
-                            offset: Number(e.target.value) || 0,
-                          })
-                        )
-                      }
-                      className="w-16 px-2 py-1 text-sm font-mono border border-surface-300 rounded-md"
-                    />
-                    {isBit ? (
-                      <span className="w-28 text-[11px] text-surface-400">of the register above</span>
-                    ) : (
-                      <RegisterAddress address={startAddress + irtccOffsets[field]} />
-                    )}
+                <div key={field} className="py-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-surface-600">{IRTCC_FIELD_LABELS[field]}</span>
+                    <div className="flex items-center gap-1.5">
+                      <label className="text-xs font-medium text-surface-500">{isBit ? 'Bit' : 'Position'}</label>
+                      <input
+                        type="number"
+                        min={isBit ? 0 : undefined}
+                        max={isBit ? 15 : undefined}
+                        value={irtccOffsets[field]}
+                        onChange={(e) =>
+                          dispatch(
+                            updateSubDeviceRegisterOffset({
+                              trId,
+                              gatewayId,
+                              deviceId: device.id,
+                              field,
+                              offset: Number(e.target.value) || 0,
+                            })
+                          )
+                        }
+                        className="w-16 px-2 py-1 text-sm font-mono border border-surface-300 rounded-md"
+                      />
+                      {isBit ? (
+                        <span className="w-28 text-[11px] text-surface-400">of the register above</span>
+                      ) : (
+                        <RegisterAddress address={startAddress + irtccOffsets[field]} />
+                      )}
+                    </div>
                   </div>
+                  {scalingKey && irtccScaling && (
+                    <div className="flex items-center justify-end gap-1.5 mt-1.5">
+                      <label
+                        className="text-xs font-medium text-surface-500"
+                        title="The raw register value is divided by this number before it is shown"
+                      >
+                        Calculate by
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={irtccScaling[scalingKey]}
+                        onChange={(e) => {
+                          const divisor = Number(e.target.value);
+                          // Ignore 0/blank/negative so the reading never divides by zero.
+                          if (!Number.isFinite(divisor) || divisor <= 0) return;
+                          dispatch(updateSubDeviceScaling({ trId, gatewayId, deviceId: device.id, field: scalingKey, divisor }));
+                        }}
+                        className="w-16 px-2 py-1 text-sm font-mono border border-surface-300 rounded-md"
+                      />
+                      <span className="w-28 text-[11px] text-surface-400">default {DEFAULT_REGISTER_SCALING[scalingKey]}</span>
+                    </div>
+                  )}
                 </div>
               );
             })}

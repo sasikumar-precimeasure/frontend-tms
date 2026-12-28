@@ -22,6 +22,7 @@ const PERMISSION_MENUS = [
   'Audit Log',
   'Data Log',
   'Monthly Report',
+  'Trend',
 ] as const;
 
 interface PermissionState {

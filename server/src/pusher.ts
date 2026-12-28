@@ -62,11 +62,11 @@ export function buildBatch(config: TmsConfig, poller: Poller, now: Date) {
                 device2243Reading: registers ? { ...withoutOpenSentinels(map2243RegistersToReadings(registers, offsets)), recordedAt } : null,
               };
             }
-            const offsets = (device.registerConfig as TransformerRegisterConfig).offsets;
+            const { offsets, scaling } = device.registerConfig as TransformerRegisterConfig;
             return {
               ...base,
               deviceType: 'IRTCC' as const,
-              irtccReading: registers ? { ...withoutOpenSentinels(mapRegistersToReadings(registers, offsets)), recordedAt } : null,
+              irtccReading: registers ? { ...withoutOpenSentinels(mapRegistersToReadings(registers, offsets, scaling)), recordedAt } : null,
             };
           }),
       })),

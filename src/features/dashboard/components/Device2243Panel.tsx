@@ -4,8 +4,6 @@ import type { Device2243OffsetMap, Device2243Readings } from '../../../domain/en
 import { DEVICE_2243_SETPOINT_FIELDS } from '../../../domain/entities/Device2243RegisterMap';
 import { writeRegisterAsync } from '../slice';
 import { recordAuditEventAsync } from '../../auditLog/slice';
-import { useHistory } from '../hooks/useHistory';
-import { Sparkline } from './Sparkline';
 import { TemperatureGauge } from './TemperatureGauge';
 
 const TEMP_MIN_C = 0;
@@ -20,11 +18,9 @@ function TemperatureGaugeTile({
   value: number | null;
   unavailable?: boolean;
 }) {
-  const history = useHistory(value);
   return (
     <div className="flex flex-col gap-1">
       <TemperatureGauge label={label} value={value} unit="°C" min={TEMP_MIN_C} max={TEMP_MAX_C} unavailable={unavailable} />
-      <Sparkline values={history} unavailable={unavailable} />
     </div>
   );
 }

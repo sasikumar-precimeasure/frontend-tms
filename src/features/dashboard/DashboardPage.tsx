@@ -2,6 +2,13 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/store/hooks';
 import { selectTr } from '../connectionSettings/slice';
 import { DevicePanel } from './components/DevicePanel';
+import transformerBackground from '../../assets/dashboard_background.jpg';
+
+// Transformer photo behind the dashboard, under a translucent wash of the
+// page background (surface-100, so it follows light/dark theme) to keep the
+// cards and readings legible - so the photo stays subtle behind the data.
+const DASHBOARD_WASH = 'color-mix(in oklab, var(--color-surface-100) 82%, transparent)';
+const DASHBOARD_BACKGROUND = `linear-gradient(${DASHBOARD_WASH}, ${DASHBOARD_WASH}), url(${transformerBackground})`;
 
 const DashboardPage = () => {
   const dispatch = useAppDispatch();
@@ -96,7 +103,10 @@ const DashboardPage = () => {
   const activeDevice = devices[activeIndex];
 
   return (
-    <div className="h-screen flex flex-col bg-surface-100 ambient-glow overflow-hidden">
+    <div
+      className="h-screen flex flex-col bg-surface-100 bg-cover bg-center ambient-glow overflow-hidden"
+      style={{ backgroundImage: DASHBOARD_BACKGROUND }}
+    >
       <header className="shrink-0 flex items-center justify-between gap-4 px-6 py-3 bg-surface-0 border-b border-surface-200 shadow-sm animate-panel-enter stagger-1">
         <div className="flex items-center gap-3 min-w-0">
           <label className="text-[11px] font-semibold uppercase tracking-wider text-surface-500 shrink-0">

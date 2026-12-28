@@ -102,7 +102,7 @@ export function AvrSettingsCard({ trId, clientId, isConnected, device }: AvrSett
   // Current values come from the gateway service's live polling of this
   // device (same readingKey as the Dashboard), so nothing to poll here.
 
-  const readings = mapRegistersToReadings(readState?.registers ?? null, config.offsets);
+  const readings = mapRegistersToReadings(readState?.registers ?? null, config.offsets, config.scaling);
   const unavailable = Boolean(readState?.errorMessage) || !isConnected;
 
   const handleSubmit = (field: AvrSettingField, value: number) => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import bradkenLogo from '../../assets/bradken_logo.webp';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store/hooks';
@@ -21,6 +22,7 @@ const NAV_ITEMS: { to: string; label: string; menus: PermissionMenu[] }[] = [
   { to: '/members', label: 'Members', menus: ['Users', 'Roles'] },
   { to: '/audit-log', label: 'Audit Log', menus: ['Audit Log'] },
   { to: '/data-log', label: 'Data Log', menus: ['Data Log'] },
+  { to: '/trend', label: 'Trend', menus: ['Trend'] },
   { to: '/settings', label: 'Settings', menus: ['Connection Settings', 'AVR Settings', 'Mail Configuration'] },
 ];
 
@@ -106,10 +108,10 @@ export const TmsAppLayout = () => {
       */}
       <nav className="w-56 shrink-0 flex flex-col py-5" style={{ backgroundColor: '#0c111c', color: '#a6afc0' }}>
         <div className="px-5 pb-5 mb-2 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
-          <p className="text-base font-semibold text-white tracking-tight">TMS</p>
-          <p className="text-[11px]" style={{ color: '#6b7688' }}>
-            Temperature Monitoring
-          </p>
+          {/* The logo artwork has a solid white background, so it sits on a white tile on this dark rail. */}
+          <div className="flex items-center justify-center rounded-lg bg-white p-3">
+            <img src={bradkenLogo} alt="Bradken" className="h-20 w-auto object-contain" />
+          </div>
         </div>
         {visibleNavItems.map((item) => (
           <NavLink

@@ -40,7 +40,9 @@ export const saveSenderSettingsAsync = createAsyncThunk<MailSenderSettings, Mail
   'mailSettings/saveSender',
   async (settings, { extra }) => {
     await extra.infrastructure.apiClient.put('/tms/api/mail-settings/sender', settings);
-    return settings;
+    // clearPassword is a one-shot instruction for this save, not a setting.
+    const { clearPassword, ...saved } = settings;
+    return clearPassword ? { ...saved, password: '' } : saved;
   }
 );
 

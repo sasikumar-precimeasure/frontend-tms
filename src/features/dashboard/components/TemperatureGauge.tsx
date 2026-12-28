@@ -26,10 +26,14 @@ function tickLine(angleDeg: number) {
   };
 }
 
-function arcColor(percent: number): string {
-  if (percent >= 85) return 'var(--color-status-critical)';
-  if (percent >= 60) return 'var(--color-status-warn)';
-  return 'var(--color-primary)';
+// Temperature bands (°C): green up to 60, orange above 60 up to 80, red above 80.
+const TEMP_WARN_ABOVE_C = 60;
+const TEMP_CRITICAL_ABOVE_C = 80;
+
+function temperatureColor(celsius: number): string {
+  if (celsius > TEMP_CRITICAL_ABOVE_C) return 'var(--color-status-critical)';
+  if (celsius > TEMP_WARN_ABOVE_C) return 'var(--color-status-warn)';
+  return 'var(--color-status-good)';
 }
 
 interface TemperatureGaugeProps {
@@ -49,7 +53,7 @@ export function TemperatureGauge({ label, value, unit, min, max, unavailable }: 
   const percent =
     value !== null ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
   const offset = ARC_LENGTH - (ARC_LENGTH * percent) / 100;
-  const color = unavailable || value === null ? 'var(--color-surface-300)' : arcColor(percent);
+  const color = unavailable || value === null ? 'var(--color-surface-300)' : temperatureColor(value);
   const rounded = displayValue === null ? null : Math.round(displayValue * 10) / 10;
 
   return (
@@ -103,7 +107,8 @@ export function TemperatureGauge({ label, value, unit, min, max, unavailable }: 
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className={`font-mono tabular-nums text-4xl font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : 'text-surface-900'}`}
+            className={`font-mono tabular-nums text-4xl font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : value === null ? 'text-surface-900' : ''}`}
+            style={!unavailable && value !== null ? { color } : undefined}
           >
             {rounded === null ? (unavailable ? 'N/A' : '—') : rounded.toFixed(1)}
           </span>

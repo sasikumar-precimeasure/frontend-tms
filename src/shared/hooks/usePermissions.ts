@@ -11,7 +11,8 @@ export type PermissionMenu =
   | 'Roles'
   | 'Audit Log'
   | 'Data Log'
-  | 'Monthly Report';
+  | 'Monthly Report'
+  | 'Trend';
 
 // A menu is "readable" if the user's role grants read OR write on it (write
 // implies the ability to see the screen to write to it) - mirrors the
@@ -39,4 +40,13 @@ export function hasWritePermission(permissions: { menu: string; write: boolean }
 
 export function useCanWrite(menu: PermissionMenu): boolean {
   return useAppSelector((state) => hasWritePermission(state.auth.permissions, menu));
+}
+
+// Role name exactly as seeded in tms-backend (also checked in MembersPage).
+export const SUPER_ADMIN_ROLE = 'Super Admin';
+
+// For screens restricted to the Super Admin role itself rather than to a
+// permission menu (e.g. the Register Map cards in Connection Settings).
+export function useIsSuperAdmin(): boolean {
+  return useAppSelector((state) => state.auth.user?.role?.name === SUPER_ADMIN_ROLE);
 }

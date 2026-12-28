@@ -12,10 +12,10 @@ interface DevicePanelSettingsDrawerProps {
   onClose: () => void;
 }
 
-// Right-side slide-in drawer for per-device settings/tools, opened from the
-// gear icon on DevicePanel. Currently holds one section (Annunciation) but
-// is structured so more sections can be added later without reshaping this
-// component.
+// Annunciation panel docked to the right of DevicePanel's readings (beside
+// them, never over them - below them on narrow screens). Open by default and
+// toggled from the bell icon on DevicePanel; when closed the readings take
+// the full width.
 export function DevicePanelSettingsDrawer({
   trId,
   clientId,
@@ -33,25 +33,26 @@ export function DevicePanelSettingsDrawer({
   const irtccConfig = device.registerConfig as TransformerRegisterConfig;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div aria-hidden onClick={onClose} className="absolute inset-0 bg-black/30" />
-      <div className="relative w-full max-w-md h-full bg-surface-0 shadow-xl flex flex-col animate-panel-enter">
+    <aside
+      aria-label={`${device.name} annunciation`}
+      className="w-full lg:w-96 shrink-0 lg:sticky lg:top-0 bg-surface-0 rounded-lg border border-surface-200 flex flex-col animate-panel-enter"
+    >
+      <div className="flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200">
           <div>
-            <p className="text-sm font-semibold text-surface-900">Device Settings</p>
+            <p className="text-sm font-semibold text-surface-900">Annunciation</p>
             <p className="text-xs text-surface-500 mt-0.5">{device.name}</p>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close annunciation"
             className="w-8 h-8 flex items-center justify-center rounded-full text-surface-500 hover:bg-surface-100 hover:text-surface-700 transition"
           >
             ✕
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500 mb-3">Annunciation</p>
+        <div className="px-5 py-4">
           <fieldset disabled={!canControl} className="min-w-0">
           <AnnunciationPanel
             trId={trId}
@@ -71,6 +72,6 @@ export function DevicePanelSettingsDrawer({
           </fieldset>
         </div>
       </div>
-    </div>
+    </aside>
   );
 }

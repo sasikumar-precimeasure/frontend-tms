@@ -9,7 +9,7 @@ import { RegisterMapCard } from '../components/RegisterMapCard';
 import { AvrSettingsCard } from '../components/AvrSettingsCard';
 import { MailConfigurationCard } from '../components/MailConfigurationCard';
 import { MonthlyReportCard } from '../components/MonthlyReportCard';
-import { useCanWrite, useHasMenuPermission } from '../../../shared/hooks/usePermissions';
+import { useCanWrite, useHasMenuPermission, useIsSuperAdmin } from '../../../shared/hooks/usePermissions';
 import { WriteGate } from '../../../shared/components/WriteGate';
 import { selectTr, addTransformer, removeTransformer, renameTransformer, addGateway } from '../slice';
 
@@ -19,6 +19,8 @@ const SettingsPage = () => {
   const canSeeMonthlyReport = useHasMenuPermission('Monthly Report');
   // Adding/renaming/removing transformers is a Connection Settings change.
   const canEditTransformers = useCanWrite('Connection Settings');
+  // Register Map (raw Modbus addresses) is Super Admin only.
+  const isSuperAdmin = useIsSuperAdmin();
   const { selectedTrId, transformers } = useAppSelector((state) => state.connectionSettings);
   const firstAllowedSection = useFirstAllowedSettingsSection();
   const [section, setSection] = useState<SettingsSection | null>(firstAllowedSection);
@@ -154,11 +156,12 @@ const SettingsPage = () => {
                 >
                   + Add Gateway
                 </button>
-                {selectedTr.gateways.flatMap((gateway) =>
-                  gateway.subDevices.map((device) => (
-                    <RegisterMapCard key={device.id} trId={selectedTr.id} gatewayId={gateway.id} device={device} />
-                  ))
-                )}
+                {isSuperAdmin &&
+                  selectedTr.gateways.flatMap((gateway) =>
+                    gateway.subDevices.map((device) => (
+                      <RegisterMapCard key={device.id} trId={selectedTr.id} gatewayId={gateway.id} device={device} />
+                    ))
+                  )}
               </WriteGate>
             )
           ) : (
