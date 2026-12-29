@@ -248,8 +248,16 @@ const TapPositionRow = memo(function TapPositionRow({
   unavailable?: boolean;
 }) {
   const flashing = useValueFlash(position);
-  const dotCount = max !== null && max > 0 && max <= 20 ? max : null;
+  // Up to 20 taps reads best as one dot per tap; beyond that the dots get too
+  // small, so show a continuous bar instead. Either way it works for any
+  // transformer with a valid max.
+  const validMax = max !== null && max > 0 ? max : null;
+  const dotCount = validMax !== null && validMax <= 20 ? validMax : null;
   const numericPosition = typeof position === 'number' ? position : null;
+  const barPercent =
+    validMax !== null && numericPosition !== null && !unavailable
+      ? Math.max(0, Math.min(100, (numericPosition / validMax) * 100))
+      : 0;
 
   return (
     <div
@@ -274,6 +282,14 @@ const TapPositionRow = memo(function TapPositionRow({
               />
             );
           })}
+        </div>
+      )}
+      {validMax !== null && dotCount === null && (
+        <div className="mt-1.5 h-1.5 rounded-full bg-surface-100 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
+            style={{ width: `${barPercent}%` }}
+          />
         </div>
       )}
     </div>

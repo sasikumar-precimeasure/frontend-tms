@@ -224,7 +224,7 @@ export function DataLogPage() {
   const hasActiveFilters = search !== '' || fromDate !== daysAgoIso(7) || toDate !== todayIso();
 
   return (
-    <div className="min-h-screen bg-surface-100">
+    <div className="min-h-screen">
       <header className="px-6 py-5 bg-surface-0 border-b border-surface-200">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Settings</p>
         <h1 className="text-xl font-semibold text-surface-900">Data Log</h1>

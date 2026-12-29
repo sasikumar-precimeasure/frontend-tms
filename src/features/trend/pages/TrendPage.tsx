@@ -150,7 +150,7 @@ export function TrendPage() {
   const inputClass = 'px-2.5 py-1.5 text-sm border border-surface-300 rounded-md bg-surface-0';
 
   return (
-    <div className="min-h-screen bg-surface-100">
+    <div className="min-h-screen">
       <header className="px-6 py-5 bg-surface-0 border-b border-surface-200">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Reports</p>
         <h1 className="text-xl font-semibold text-surface-900">Trend</h1>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import bradkenLogo from '../../assets/bradken_logo.webp';
+import transformerBackground from '../../assets/dashboard_background.jpg';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store/hooks';
@@ -12,6 +13,9 @@ import { showNotification } from '../../features/notifications/slice';
 import { useGatewayService } from '../../features/live/useGatewayService';
 
 const ANNUNCIATION_WATCH_INTERVAL_MS = 1_000;
+
+// The transformer photo sits behind the whole app - side menu and every page.
+const PAGE_WASH = 'color-mix(in oklab, var(--color-surface-100) 82%, transparent)';
 
 // Each nav item's `menus` lists every permission menu that would unlock it -
 // Settings bundles three independently-permissioned sections (Connection
@@ -99,14 +103,20 @@ export const TmsAppLayout = () => {
   }, [dispatch, store]);
 
   return (
-    <div className="h-screen flex bg-surface-100">
+    <div
+      className="h-screen flex bg-surface-100 bg-cover bg-center"
+      style={{ backgroundImage: `url(${transformerBackground})` }}
+    >
       {/*
         This nav is deliberately always-dark in both themes (a fixed
         instrument-panel rail), so it uses literal colors rather than the
         surface-* scale - that scale inverts its light/dark roles when the
         page theme flips, which would turn this sidebar white in dark mode.
       */}
-      <nav className="w-56 shrink-0 flex flex-col py-5" style={{ backgroundColor: '#0c111c', color: '#a6afc0' }}>
+      <nav
+        className="w-56 shrink-0 flex flex-col py-5 backdrop-blur-sm"
+        style={{ backgroundColor: 'rgba(12, 17, 28, 0.82)', color: '#a6afc0' }}
+      >
         <div className="px-5 pb-5 mb-2 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
           {/* The logo artwork has a solid white background, so it sits on a white tile on this dark rail. */}
           <div className="flex items-center justify-center rounded-lg bg-white p-3">
@@ -183,7 +193,9 @@ export const TmsAppLayout = () => {
         </div>
       </nav>
 
-      <div className="flex-1 min-w-0 h-screen overflow-y-auto">
+      {/* Translucent wash of the page background (follows light/dark theme)
+          over the photo, so every page's cards and text stay legible. */}
+      <div className="flex-1 min-w-0 h-screen overflow-y-auto" style={{ backgroundColor: PAGE_WASH }}>
         <Outlet />
       </div>
     </div>
