@@ -54,7 +54,7 @@ export const ResetPasswordPage = () => {
           <div className="flex justify-center mb-3 sm:mb-4">
             <img src={bradkenLogo} alt="Bradken" className="h-20 sm:h-24 w-auto object-contain" />
           </div>
-          <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Monitoring System</span>
+          <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Condition Monitoring</span>
           <p className="text-sm text-gray-600 mt-2">Set a new password</p>
         </div>
 

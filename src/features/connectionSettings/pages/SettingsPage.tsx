@@ -29,7 +29,7 @@ const SettingsPage = () => {
 
   if (section === null) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-surface-100">
         <header className="px-6 py-5 bg-surface-0 border-b border-surface-200">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Settings</p>
           <h1 className="text-xl font-semibold text-surface-900">No access</h1>
@@ -42,7 +42,7 @@ const SettingsPage = () => {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-surface-100">
       <header className="px-6 py-5 bg-surface-0 border-b border-surface-200">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Settings</p>
         <h1 className="text-xl font-semibold text-surface-900">

@@ -6,7 +6,7 @@ import { AuditLogCard } from '../components/AuditLogCard';
 // per-transformer config.
 const AuditLogPage = () => {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-surface-100">
       <header className="px-6 py-5 bg-surface-0 border-b border-surface-200">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">Administration</p>
         <h1 className="text-xl font-semibold text-surface-900">Audit Log</h1>

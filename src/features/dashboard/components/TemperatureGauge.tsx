@@ -30,11 +30,38 @@ function tickLine(angleDeg: number) {
 const TEMP_WARN_ABOVE_C = 60;
 const TEMP_CRITICAL_ABOVE_C = 80;
 
-function temperatureColor(celsius: number): string {
-  if (celsius > TEMP_CRITICAL_ABOVE_C) return 'var(--color-status-critical)';
-  if (celsius > TEMP_WARN_ABOVE_C) return 'var(--color-status-warn)';
-  return 'var(--color-status-good)';
+type TemperatureBand = 'good' | 'warn' | 'critical';
+
+function temperatureBand(celsius: number): TemperatureBand {
+  if (celsius > TEMP_CRITICAL_ABOVE_C) return 'critical';
+  if (celsius > TEMP_WARN_ABOVE_C) return 'warn';
+  return 'good';
 }
+
+// Each gauge card has its own fixed tint (OTI blue, WTI purple) so the two
+// are told apart at a glance; only the arc and number change color with the
+// temperature band. A translucent mix works on light and dark surfaces.
+export type GaugeTone = 'blue' | 'purple';
+
+const TINT_HEX: Record<GaugeTone, string> = {
+  blue: '#3b82f6',
+  purple: '#8b5cf6',
+};
+
+function tintStyle(hex: string) {
+  return {
+    backgroundColor: `color-mix(in oklab, ${hex} 32%, var(--color-surface-0))`,
+    borderColor: `color-mix(in oklab, ${hex} 70%, transparent)`,
+  };
+}
+
+// Arc/number color per band. Above 60 °C is a true orange (the shared
+// status-warn token is a darker amber that reads as brown on the tint).
+const BAND_COLOR: Record<'good' | 'warn' | 'critical', string> = {
+  good: 'var(--color-status-good)',
+  warn: 'var(--gauge-orange)',
+  critical: 'var(--color-status-critical)',
+};
 
 interface TemperatureGaugeProps {
   label: string;
@@ -43,22 +70,27 @@ interface TemperatureGaugeProps {
   min: number;
   max: number;
   unavailable?: boolean;
+  tone?: GaugeTone;
 }
 
 // Animated arc gauge for a live temperature reading - a circular, dial-style
 // counterpart to ReadingTile's flat fill-bar, reserved for the two headline
 // readings (OTI/WTI) rather than every stat on the page.
-export function TemperatureGauge({ label, value, unit, min, max, unavailable }: TemperatureGaugeProps) {
+export function TemperatureGauge({ label, value, unit, min, max, unavailable, tone }: TemperatureGaugeProps) {
   const displayValue = useCountUp(value);
   const percent =
     value !== null ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
   const offset = ARC_LENGTH - (ARC_LENGTH * percent) / 100;
-  const color = unavailable || value === null ? 'var(--color-surface-300)' : temperatureColor(value);
+  const band = unavailable || value === null ? null : temperatureBand(value);
+  const color = band === null ? 'var(--color-surface-300)' : BAND_COLOR[band];
+
   const rounded = displayValue === null ? null : Math.round(displayValue * 10) / 10;
 
   return (
-    <div className="relative flex flex-col items-center gap-1 px-4 py-4 bg-surface-0 rounded-lg border border-surface-200 card-hover">
-      <span className="relative self-start text-[11px] font-semibold uppercase tracking-wider text-surface-500">
+    <div className={`relative flex flex-col items-center gap-1 px-4 py-4 rounded-lg border card-hover ${tone ? '' : 'bg-surface-0 border-surface-200'}`}
+      style={tone ? tintStyle(TINT_HEX[tone]) : undefined}
+    >
+      <span className="relative self-start text-[11px] font-semibold uppercase tracking-wider text-surface-600">
         {label}
       </span>
       <div className="relative" style={{ width: SIZE, height: SIZE }}>

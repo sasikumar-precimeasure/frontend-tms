@@ -154,26 +154,44 @@ export const AVR_SETTING_FIELDS_COLUMN_2: AvrSettingField[] = [
   { key: 'avrPtFailSetpoint', readingsKey: 'avrPtFailSetpoint', label: 'PT Fail', unit: '%', min: 0, max: 100, scaled: true },
 ];
 
-// User-editable divisors (Settings > Register Map) for values whose raw
+// User-editable scaling (Settings > Register Map) for values whose raw
 // register reading is a scaled integer. Optional on the config so devices
 // saved before this existed fall back to the defaults below.
+//  - PT (secondary) voltage: raw is DIVIDED by ptVoltageDivisor.
+//  - Actual PT voltage: raw is MULTIPLIED by actualPtVoltageMultiplier, which
+//    may be a decimal (e.g. 0.001), so any PT ratio can be entered.
 export interface RegisterScaling {
   ptVoltageDivisor: number;
-  actualPtVoltageDivisor: number;
+  actualPtVoltageMultiplier: number;
+  // Legacy: Actual PT used to be a divisor. Configs saved then still carry
+  // it; it is read (as 1/divisor) only when no multiplier has been set.
+  actualPtVoltageDivisor?: number;
 }
 
-// /100 for PT (secondary) voltage mirrors Form1.txt for both TRs; /1000 for
-// actual PT voltage is TR1's legacy scaling (TR2 used /10 - set that per
-// device in Settings if needed).
+// /100 for PT (secondary) voltage mirrors Form1.txt for both TRs; x0.001
+// (= /1000) for actual PT voltage is TR1's legacy scaling (TR2 used /10, i.e.
+// x0.1 - set that per device in Settings if needed).
 export const DEFAULT_REGISTER_SCALING: RegisterScaling = {
   ptVoltageDivisor: 100,
-  actualPtVoltageDivisor: 1000,
+  actualPtVoltageMultiplier: 0.001,
 };
+
+function isPositiveNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
 
 // A missing, zero, negative or non-numeric divisor falls back to the default
 // rather than producing Infinity/NaN on the dashboard.
 function divisorOrDefault(value: number | undefined, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+  return isPositiveNumber(value) ? value : fallback;
+}
+
+// The Actual PT multiplier in effect: the saved multiplier, else a legacy
+// saved divisor converted to its multiplier, else the default.
+export function actualPtMultiplierOf(scaling?: Partial<RegisterScaling>): number {
+  if (isPositiveNumber(scaling?.actualPtVoltageMultiplier)) return scaling.actualPtVoltageMultiplier;
+  if (isPositiveNumber(scaling?.actualPtVoltageDivisor)) return 1 / scaling.actualPtVoltageDivisor;
+  return DEFAULT_REGISTER_SCALING.actualPtVoltageMultiplier;
 }
 
 export interface TransformerRegisterConfig {
@@ -389,10 +407,10 @@ function readPtVoltage(raw: number | null, divisor: number): number | 'open' | n
 // the legacy app; the divisor is now editable per device). Every other case
 // (sentinel match or <=4000) shows "Open", same as PT Voltage.
 const ACTUAL_PT_VOLTAGE_SENTINELS = new Set([32767, 32766, 32765]);
-function readActualPtVoltage(raw: number | null, divisor: number): number | 'open' | null {
+function readActualPtVoltage(raw: number | null, multiplier: number): number | 'open' | null {
   if (raw === null) return null;
   if (raw <= 4000 || ACTUAL_PT_VOLTAGE_SENTINELS.has(raw)) return 'open';
-  return Math.round((raw / divisor) * 10) / 10;
+  return Math.round(raw * multiplier * 10) / 10;
 }
 
 // Mode Display (mirrors double_byte(43)): 4 = Off, 1 = Master, 2 = Follower,
@@ -426,10 +444,7 @@ export function mapRegistersToReadings(
   scaling?: Partial<RegisterScaling>
 ): DashboardReadings {
   const ptVoltageDivisor = divisorOrDefault(scaling?.ptVoltageDivisor, DEFAULT_REGISTER_SCALING.ptVoltageDivisor);
-  const actualPtVoltageDivisor = divisorOrDefault(
-    scaling?.actualPtVoltageDivisor,
-    DEFAULT_REGISTER_SCALING.actualPtVoltageDivisor
-  );
+  const actualPtVoltageMultiplier = actualPtMultiplierOf(scaling);
   const get = (offset: number): number | null =>
     registers && offset >= 0 && offset < registers.length ? registers[offset] : null;
 
@@ -466,7 +481,7 @@ export function mapRegistersToReadings(
     tapPositionMax: rawTapMax !== null && rawTapMax > 0 && rawTapMax !== 32767 ? rawTapMax : null,
     tapCount: get(offsets.tapCount),
     ptVoltage: readPtVoltage(get(offsets.ptVoltage), ptVoltageDivisor),
-    actualPtVoltage: readActualPtVoltage(get(offsets.actualPtVoltage), actualPtVoltageDivisor),
+    actualPtVoltage: readActualPtVoltage(get(offsets.actualPtVoltage), actualPtVoltageMultiplier),
     operationMode: readOperationMode(get(offsets.operationMode)),
     lvBreakerActive: readBit(lvBreakerWord, offsets.lvBreakerBit),
     hvBreakerActive: readBit(hvBreakerWord, offsets.hvBreakerBit),

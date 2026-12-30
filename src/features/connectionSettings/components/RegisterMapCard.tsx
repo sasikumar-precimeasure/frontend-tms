@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useAppDispatch } from '../../../app/store/hooks';
 import type { SubDevice } from '../../../domain/entities/ConnectionSettings';
-import type { RegisterOffsetMap, RegisterScaling, TransformerRegisterConfig } from '../../../domain/entities/TransformerRegisterMap';
-import { DEFAULT_REGISTER_SCALING } from '../../../domain/entities/TransformerRegisterMap';
+import type { RegisterOffsetMap, TransformerRegisterConfig } from '../../../domain/entities/TransformerRegisterMap';
+import { actualPtMultiplierOf, DEFAULT_REGISTER_SCALING } from '../../../domain/entities/TransformerRegisterMap';
 import type { Device2243OffsetMap, Device2243RegisterConfig } from '../../../domain/entities/Device2243RegisterMap';
 import { updateSubDeviceReadConfig, updateSubDeviceRegisterOffset, updateSubDeviceScaling } from '../slice';
 
@@ -58,12 +59,62 @@ const IRTCC_FIELD_LABELS: Record<keyof RegisterOffsetMap, string> = {
 const IRTCC_BIT_FIELDS: Set<keyof RegisterOffsetMap> = new Set(['lvBreakerBit', 'hvBreakerBit', 'oltcBit']);
 const IRTCC_FIELD_ORDER = Object.keys(IRTCC_FIELD_LABELS) as (keyof RegisterOffsetMap)[];
 
-// Fields whose raw register value is divided before display - each gets an
-// editable "Calculate by" input under its position.
-const IRTCC_SCALED_FIELDS: Partial<Record<keyof RegisterOffsetMap, keyof RegisterScaling>> = {
-  ptVoltage: 'ptVoltageDivisor',
-  actualPtVoltage: 'actualPtVoltageDivisor',
+// Fields whose raw register value is scaled before display - each gets an
+// editable input under its position. PT secondary is divided ("Calculate
+// by", whole numbers); Actual PT is multiplied ("Multiply by", decimals
+// allowed, e.g. 0.001).
+type ScalingField = 'ptVoltageDivisor' | 'actualPtVoltageMultiplier';
+
+const IRTCC_SCALED_FIELDS: Partial<
+  Record<keyof RegisterOffsetMap, { key: ScalingField; label: string; hint: string; step: string }>
+> = {
+  ptVoltage: {
+    key: 'ptVoltageDivisor',
+    label: 'Calculate by',
+    hint: 'The raw register value is divided by this number before it is shown',
+    step: '1',
+  },
+  actualPtVoltage: {
+    key: 'actualPtVoltageMultiplier',
+    label: 'Multiply by',
+    hint: 'The raw register value is multiplied by this number (decimals allowed, e.g. 0.001) to give kV',
+    step: 'any',
+  },
 };
+
+// Keeps its own text while the user types, so partial decimals like "0." or
+// "0.00" aren't snapped back by the controlled value; only a positive number
+// is committed. Re-syncs if the saved value changes from elsewhere.
+function ScalingInput({ value, step, onCommit }: { value: number; step: string; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    if (Number(draft) !== value) setDraft(String(value));
+  }
+  const parsed = Number(draft);
+  const invalid = draft.trim() === '' || !Number.isFinite(parsed) || parsed <= 0;
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      min={0}
+      step={step}
+      value={draft}
+      aria-invalid={invalid}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const next = Number(e.target.value);
+        // Ignore 0/blank/negative so the reading never becomes 0 or NaN.
+        if (e.target.value.trim() !== '' && Number.isFinite(next) && next > 0) onCommit(next);
+      }}
+      onBlur={() => {
+        if (invalid) setDraft(String(value));
+      }}
+      className={`w-20 px-2 py-1 text-sm font-mono border rounded-md ${invalid ? 'border-status-critical' : 'border-surface-300'}`}
+    />
+  );
+}
 
 const DEVICE_2243_FIELD_LABELS: Record<keyof Device2243OffsetMap, string> = {
   otiTemperature: 'OTI Temperature',
@@ -105,7 +156,13 @@ export const RegisterMapCard = ({ trId, gatewayId, device }: RegisterMapCardProp
   // cast per-branch since deviceType is checked at runtime.
   const irtccOffsets = !is2243 ? (device.registerConfig as TransformerRegisterConfig).offsets : null;
   const irtccScaling = !is2243
-    ? { ...DEFAULT_REGISTER_SCALING, ...(device.registerConfig as TransformerRegisterConfig).scaling }
+    ? (() => {
+        const saved = (device.registerConfig as TransformerRegisterConfig).scaling;
+        return {
+          ptVoltageDivisor: saved?.ptVoltageDivisor ?? DEFAULT_REGISTER_SCALING.ptVoltageDivisor,
+          actualPtVoltageMultiplier: actualPtMultiplierOf(saved),
+        };
+      })()
     : null;
   const offsets2243 = is2243 ? (device.registerConfig as Device2243RegisterConfig).offsets : null;
 
@@ -207,7 +264,7 @@ export const RegisterMapCard = ({ trId, gatewayId, device }: RegisterMapCardProp
           : irtccOffsets &&
             IRTCC_FIELD_ORDER.map((field) => {
               const isBit = IRTCC_BIT_FIELDS.has(field);
-              const scalingKey = IRTCC_SCALED_FIELDS[field];
+              const scaled = IRTCC_SCALED_FIELDS[field];
               return (
                 <div key={field} className="py-1.5">
                   <div className="flex items-center justify-between gap-3">
@@ -239,27 +296,19 @@ export const RegisterMapCard = ({ trId, gatewayId, device }: RegisterMapCardProp
                       )}
                     </div>
                   </div>
-                  {scalingKey && irtccScaling && (
+                  {scaled && irtccScaling && (
                     <div className="flex items-center justify-end gap-1.5 mt-1.5">
-                      <label
-                        className="text-xs font-medium text-surface-500"
-                        title="The raw register value is divided by this number before it is shown"
-                      >
-                        Calculate by
+                      <label className="text-xs font-medium text-surface-500" title={scaled.hint}>
+                        {scaled.label}
                       </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={irtccScaling[scalingKey]}
-                        onChange={(e) => {
-                          const divisor = Number(e.target.value);
-                          // Ignore 0/blank/negative so the reading never divides by zero.
-                          if (!Number.isFinite(divisor) || divisor <= 0) return;
-                          dispatch(updateSubDeviceScaling({ trId, gatewayId, deviceId: device.id, field: scalingKey, divisor }));
-                        }}
-                        className="w-16 px-2 py-1 text-sm font-mono border border-surface-300 rounded-md"
+                      <ScalingInput
+                        value={irtccScaling[scaled.key]}
+                        step={scaled.step}
+                        onCommit={(value) =>
+                          dispatch(updateSubDeviceScaling({ trId, gatewayId, deviceId: device.id, field: scaled.key, value }))
+                        }
                       />
-                      <span className="w-28 text-[11px] text-surface-400">default {DEFAULT_REGISTER_SCALING[scalingKey]}</span>
+                      <span className="w-24 text-[11px] text-surface-400">default {DEFAULT_REGISTER_SCALING[scaled.key]}</span>
                     </div>
                   )}
                 </div>

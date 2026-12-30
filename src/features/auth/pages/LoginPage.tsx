@@ -102,7 +102,7 @@ export const LoginPage = () => {
           <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg p-6 sm:p-8">
             <div className="flex flex-col items-center justify-center gap-3 sm:gap-4 mb-6 sm:mb-8">
               <img src={bradkenLogo} alt="Bradken" className="h-20 sm:h-24 w-auto object-contain" />
-              <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Monitoring System</span>
+              <span className="text-xl sm:text-2xl font-bold text-gray-800 text-center">Transformer Condition Monitoring</span>
             </div>
 
             {error && (
@@ -273,7 +273,7 @@ export const LoginPage = () => {
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gray-900">
         <div className="flex items-center justify-center w-full h-full bg-gradient-to-br from-blue-600 to-blue-800">
           <div className="text-center text-white px-8">
-            <h1 className="text-4xl font-bold mb-3">Transformer Monitoring System</h1>
+            <h1 className="text-4xl font-bold mb-3">Transformer Condition Monitoring</h1>
             <p className="text-blue-200 text-lg">Monitor conditions anytime, anywhere.</p>
           </div>
         </div>

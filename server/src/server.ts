@@ -6,6 +6,7 @@ import type { ModbusClient } from './ModbusClient';
 import { InvalidConfigError, loadConfig, saveConfig, summarize, validateConfig, type TmsConfig } from './config';
 import { Poller } from './poller';
 import { Pusher } from './pusher';
+import { EventLog } from './eventLog';
 import { logger } from './logger';
 import { requireWrite } from './auth';
 import { GATEWAY_HOST } from './env';
@@ -20,6 +21,7 @@ const PORT = Number(process.env.GATEWAY_PORT) || 4000;
 // on-demand reads/writes.
 const poller = new Poller(loadConfig());
 const pusher = new Pusher(poller);
+const eventLog = new EventLog(poller);
 
 const app = express();
 app.use(cors());
@@ -184,7 +186,7 @@ app.post('/api/modbus/write', commandWrite, async (req, res) => {
 // GET /api/modbus/diagnostics - live view of every converter connection
 // (doesn't reset the 30s health-log window).
 app.get('/api/modbus/diagnostics', (_req, res) => {
-  res.json({ now: new Date().toISOString(), endpoints: poller.diagnostics(false), push: pusher.status });
+  res.json({ now: new Date().toISOString(), endpoints: poller.diagnostics(false), push: pusher.status, events: eventLog.status });
 });
 
 // Health snapshot of every converter every 30s - the first thing to read
@@ -243,6 +245,7 @@ const server = app.listen(PORT, GATEWAY_HOST, () => {
     logLevel: process.env.LOG_LEVEL ?? 'info', logDir: logger.logDir, pid: process.pid,
   });
   poller.start();
+  eventLog.start();
   pusher.schedule(poller.currentConfig.readingsPushIntervalSeconds);
   void pusher.pushNow();
 });
@@ -268,6 +271,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     poller.stop();
     pusher.stop();
-    process.exit(0);
+    // Flush queued Event Log changes first, but never hang the shutdown.
+    void Promise.race([eventLog.stop(), new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => process.exit(0));
   });
 }

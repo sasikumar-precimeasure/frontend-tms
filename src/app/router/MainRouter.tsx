@@ -13,6 +13,7 @@ import RoleFormPage from '../../features/users/pages/RoleFormPage';
 import AuditLogPage from '../../features/auditLog/pages/AuditLogPage';
 import DataLogPage from '../../features/dataLog/pages/DataLogPage';
 import TrendPage from '../../features/trend/pages/TrendPage';
+import EventLogPage from '../../features/eventLog/pages/EventLogPage';
 
 const MainRouter = createBrowserRouter(
   createRoutesFromElements(
@@ -113,6 +114,14 @@ const MainRouter = createBrowserRouter(
           element={
             <RequirePermission menu="Trend">
               <TrendPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/event-log"
+          element={
+            <RequirePermission menu="Event Log">
+              <EventLogPage />
             </RequirePermission>
           }
         />

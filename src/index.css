@@ -37,6 +37,7 @@
   --color-status-good-soft: #dcfce7;
   --color-status-warn: #b45309;
   --color-status-warn-soft: #fef3c7;
+  --gauge-orange: #ea580c;
   --color-status-critical: #b91c1c;
   --color-status-critical-soft: #fee2e2;
 }
@@ -74,6 +75,7 @@
   --color-status-good-soft: color-mix(in oklab, #34d399 18%, transparent);
   --color-status-warn: #fbbf24;
   --color-status-warn-soft: color-mix(in oklab, #fbbf24 18%, transparent);
+  --gauge-orange: #fb923c;
   --color-status-critical: #f87171;
   --color-status-critical-soft: color-mix(in oklab, #f87171 18%, transparent);
 }

@@ -12,6 +12,7 @@ import { recordAuditEventAsync } from '../../auditLog/slice';
 import { clearPendingDrawerTarget } from '../../notifications/slice';
 import { useValueFlash } from '../hooks/useValueFlash';
 import { TemperatureGauge } from './TemperatureGauge';
+import type { GaugeTone } from './TemperatureGauge';
 import { DevicePanelSettingsDrawer } from './DevicePanelSettingsDrawer';
 import { Device2243Panel } from './Device2243Panel';
 
@@ -97,11 +98,13 @@ const TemperatureGaugeTile = memo(function TemperatureGaugeTile({
   value,
   unit,
   unavailable,
+  tone,
 }: {
   label: string;
   value: number | null;
   unit?: string;
   unavailable?: boolean;
+  tone: GaugeTone;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -112,6 +115,7 @@ const TemperatureGaugeTile = memo(function TemperatureGaugeTile({
         min={TEMP_MIN_C}
         max={TEMP_MAX_C}
         unavailable={unavailable}
+        tone={tone}
       />
     </div>
   );
@@ -183,57 +187,30 @@ const StatValue = memo(function StatValue({
   value,
   unavailable,
   icon,
+  large,
 }: {
   label: string;
   value: ReactNode;
   unavailable?: boolean;
   icon?: ReactNode;
+  // Bigger label and value - used for the PT voltages, the headline readings
+  // of the Electrical card.
+  large?: boolean;
 }) {
   const flashing = useValueFlash(value);
   return (
     <div
-      className={`flex items-center justify-between gap-3 py-2 px-2 -mx-2 rounded-md border-b border-surface-100 last:border-b-0 ${flashing ? 'animate-value-flash' : ''}`}
+      className={`flex items-center justify-between gap-3 ${large ? 'py-3' : 'py-2'} px-2 -mx-2 rounded-md border-b border-surface-100 last:border-b-0 ${flashing ? 'animate-value-flash' : ''}`}
     >
-      <span className="flex items-center gap-2 text-sm text-surface-600">
+      <span className={`flex items-center gap-2 ${large ? 'text-base font-medium text-surface-700' : 'text-sm text-surface-600'}`}>
         {icon}
         {label}
       </span>
       <span
-        className={`font-mono tabular-nums text-sm font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : 'text-surface-900'}`}
+        className={`font-mono tabular-nums ${large ? 'text-2xl' : 'text-sm'} font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : 'text-surface-900'}`}
       >
         {unavailable ? 'N/A' : value}
       </span>
-    </div>
-  );
-});
-
-const MogRow = memo(function MogRow({
-  value,
-  unavailable,
-}: {
-  value: number | null;
-  unavailable?: boolean;
-}) {
-  const flashing = useValueFlash(value);
-  const percent = value !== null ? Math.max(0, Math.min(100, value)) : 0;
-  return (
-    <div
-      className={`py-2 px-2 -mx-2 rounded-md border-b border-surface-100 last:border-b-0 ${flashing ? 'animate-value-flash' : ''}`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-surface-600">MOG</span>
-        <span
-          className={`font-mono tabular-nums text-sm font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : 'text-surface-900'}`}
-        >
-          {unavailable || value === null ? 'N/A' : `${value}%`}
-        </span>
-      </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-surface-100 overflow-hidden">
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
-          style={{ width: `${unavailable ? 0 : percent}%` }}
-        />
-      </div>
     </div>
   );
 });
@@ -731,6 +708,7 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
             value={readings.otiTemperature}
             unit="°C"
             unavailable={hasReadError}
+            tone="blue"
           />
           <ReadingTile
             label="OTI Max"
@@ -747,6 +725,7 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
             value={readings.wtiTemperature}
             unit="°C"
             unavailable={hasReadError}
+            tone="purple"
           />
           <ReadingTile
             label="WTI Max"
@@ -763,7 +742,6 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-panel-enter stagger-2">
           {/* Mechanical state */}
           <section className="bg-surface-0 rounded-lg border border-surface-200 px-4 py-1 card-hover">
-            <MogRow value={readings.mog} unavailable={hasReadError} />
             <StatValue
               label="Operation Mode"
               value={readings.operationMode ?? '—'}
@@ -787,6 +765,7 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
           <section className="bg-surface-0 rounded-lg border border-surface-200 px-4 py-1 card-hover">
             <StatValue
               label="PT Secondary Voltage"
+              large
               value={
                 readings.ptVoltage === null
                   ? '—'
@@ -799,6 +778,7 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
             />
             <StatValue
               label="Actual PT Voltage"
+              large
               value={
                 readings.actualPtVoltage === null
                   ? '—'

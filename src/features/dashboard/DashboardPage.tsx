@@ -96,7 +96,7 @@ const DashboardPage = () => {
 
   return (
     <div
-      className="h-screen flex flex-col ambient-glow overflow-hidden"
+      className="h-screen flex flex-col bg-surface-100 ambient-glow overflow-hidden"
     >
       <header className="shrink-0 flex items-center justify-between gap-4 px-6 py-3 bg-surface-0 border-b border-surface-200 shadow-sm animate-panel-enter stagger-1">
         <div className="flex items-center gap-3 min-w-0">
@@ -107,7 +107,7 @@ const DashboardPage = () => {
             <select
               value={selectedTrId}
               onChange={(e) => setSelectedTrId(e.target.value)}
-              className="min-w-0 px-3 py-1.5 text-sm font-semibold text-surface-900 border border-surface-300 rounded-md bg-surface-0"
+              className="min-w-0 px-3 py-1.5 text-lg font-bold text-surface-900 border border-surface-300 rounded-md bg-surface-0"
             >
               {transformers.length === 0 && <option value="">No transformer configured</option>}
               {transformers.map((tr) => (

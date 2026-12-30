@@ -5,6 +5,7 @@ import { DEVICE_2243_SETPOINT_FIELDS } from '../../../domain/entities/Device2243
 import { writeRegisterAsync } from '../slice';
 import { recordAuditEventAsync } from '../../auditLog/slice';
 import { TemperatureGauge } from './TemperatureGauge';
+import type { GaugeTone } from './TemperatureGauge';
 
 const TEMP_MIN_C = 0;
 const TEMP_MAX_C = 150;
@@ -13,14 +14,24 @@ function TemperatureGaugeTile({
   label,
   value,
   unavailable,
+  tone,
 }: {
   label: string;
   value: number | null;
   unavailable?: boolean;
+  tone: GaugeTone;
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <TemperatureGauge label={label} value={value} unit="°C" min={TEMP_MIN_C} max={TEMP_MAX_C} unavailable={unavailable} />
+      <TemperatureGauge
+        label={label}
+        value={value}
+        unit="°C"
+        min={TEMP_MIN_C}
+        max={TEMP_MAX_C}
+        unavailable={unavailable}
+        tone={tone}
+      />
     </div>
   );
 }
@@ -150,8 +161,8 @@ export function Device2243Panel({
   return (
     <div className="space-y-5">
       <section className="grid grid-cols-2 gap-3 animate-panel-enter stagger-1">
-        <TemperatureGaugeTile label="OTI Temperature" value={otiTemp} unavailable={otiUnavailable} />
-        <TemperatureGaugeTile label="WTI Temperature" value={wtiTemp} unavailable={wtiUnavailable} />
+        <TemperatureGaugeTile label="OTI Temperature" value={otiTemp} unavailable={otiUnavailable} tone="blue" />
+        <TemperatureGaugeTile label="WTI Temperature" value={wtiTemp} unavailable={wtiUnavailable} tone="purple" />
       </section>
 
       <section className="bg-surface-0 rounded-lg border border-surface-200 px-4 py-1 card-hover animate-panel-enter stagger-2">

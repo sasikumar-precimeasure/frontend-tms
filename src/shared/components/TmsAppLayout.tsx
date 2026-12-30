@@ -14,8 +14,6 @@ import { useGatewayService } from '../../features/live/useGatewayService';
 
 const ANNUNCIATION_WATCH_INTERVAL_MS = 1_000;
 
-// The transformer photo sits behind the whole app - side menu and every page.
-const PAGE_WASH = 'color-mix(in oklab, var(--color-surface-100) 82%, transparent)';
 
 // Each nav item's `menus` lists every permission menu that would unlock it -
 // Settings bundles three independently-permissioned sections (Connection
@@ -27,6 +25,7 @@ const NAV_ITEMS: { to: string; label: string; menus: PermissionMenu[] }[] = [
   { to: '/audit-log', label: 'Audit Log', menus: ['Audit Log'] },
   { to: '/data-log', label: 'Data Log', menus: ['Data Log'] },
   { to: '/trend', label: 'Trend', menus: ['Trend'] },
+  { to: '/event-log', label: 'Event Log', menus: ['Event Log'] },
   { to: '/settings', label: 'Settings', menus: ['Connection Settings', 'AVR Settings', 'Mail Configuration'] },
 ];
 
@@ -103,25 +102,20 @@ export const TmsAppLayout = () => {
   }, [dispatch, store]);
 
   return (
-    <div
-      className="h-screen flex bg-surface-100 bg-cover bg-center"
-      style={{ backgroundImage: `url(${transformerBackground})` }}
-    >
+    <div className="h-screen flex bg-surface-100">
       {/*
         This nav is deliberately always-dark in both themes (a fixed
         instrument-panel rail), so it uses literal colors rather than the
         surface-* scale - that scale inverts its light/dark roles when the
         page theme flips, which would turn this sidebar white in dark mode.
       */}
-      <nav
-        className="w-56 shrink-0 flex flex-col py-5 backdrop-blur-sm"
-        style={{ backgroundColor: 'rgba(12, 17, 28, 0.82)', color: '#a6afc0' }}
-      >
+      <nav className="w-56 shrink-0 flex flex-col py-5 overflow-y-auto" style={{ backgroundColor: '#0c111c', color: '#a6afc0' }}>
         <div className="px-5 pb-5 mb-2 border-b" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
           {/* The logo artwork has a solid white background, so it sits on a white tile on this dark rail. */}
           <div className="flex items-center justify-center rounded-lg bg-white p-3">
             <img src={bradkenLogo} alt="Bradken" className="h-20 w-auto object-contain" />
           </div>
+          <p className="mt-3 text-center text-sm font-semibold leading-snug text-white">Transformer Condition Monitoring</p>
         </div>
         {visibleNavItems.map((item) => (
           <NavLink
@@ -137,7 +131,17 @@ export const TmsAppLayout = () => {
           </NavLink>
         ))}
 
-        <div className="mt-auto px-3 pt-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
+        {/* Transformer photo above the user / logout section, framed like the logo tile. */}
+        <div className="mt-auto px-5 pt-4 pb-3">
+          <img
+            src={transformerBackground}
+            alt="Transformer"
+            className="w-full h-36 rounded-lg object-cover border"
+            style={{ borderColor: 'rgba(255,255,255,0.15)' }}
+          />
+        </div>
+
+        <div className="px-3 pt-3 border-t" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
           {currentUser && (
             <div className="flex items-center gap-2.5 px-2 pb-2.5">
               <div
@@ -193,9 +197,7 @@ export const TmsAppLayout = () => {
         </div>
       </nav>
 
-      {/* Translucent wash of the page background (follows light/dark theme)
-          over the photo, so every page's cards and text stay legible. */}
-      <div className="flex-1 min-w-0 h-screen overflow-y-auto" style={{ backgroundColor: PAGE_WASH }}>
+      <div className="flex-1 min-w-0 h-screen overflow-y-auto">
         <Outlet />
       </div>
     </div>

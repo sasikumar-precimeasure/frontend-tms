@@ -12,7 +12,8 @@ export type PermissionMenu =
   | 'Audit Log'
   | 'Data Log'
   | 'Monthly Report'
-  | 'Trend';
+  | 'Trend'
+  | 'Event Log';
 
 // A menu is "readable" if the user's role grants read OR write on it (write
 // implies the ability to see the screen to write to it) - mirrors the

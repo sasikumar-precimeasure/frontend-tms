@@ -58,6 +58,19 @@ setInterval(() => {
         const v = regs.get(addr) ?? 0;
         if (v > 0) regs.set(addr, Math.max(1, v + Math.round((Math.random() - 0.5) * 6)));
       }
+      // Now and then flip an on/off signal so the Event Log has changes to
+      // record: LV/HV breaker (bits 1/2 of register index 2) or PT Fail
+      // (register index 63).
+      if (Math.random() < 0.02) {
+        const choice = Math.floor(Math.random() * 3);
+        if (choice < 2) {
+          const addr = IRTCC_BASE + 2;
+          regs.set(addr, (regs.get(addr) ?? 0) ^ (1 << (choice + 1)));
+        } else {
+          const addr = IRTCC_BASE + 63;
+          regs.set(addr, regs.get(addr) ? 0 : 1);
+        }
+      }
       // Tap changer: occasionally move one step, staying within 1..max.
       if (Math.random() < 0.2) {
         const max = regs.get(TAP_MAX_ADDR) || 16;
