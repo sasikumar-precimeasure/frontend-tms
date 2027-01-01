@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { TransformerRegisterConfig } from '../../src/domain/entities/TransformerRegisterMap';
 import type { Device2243RegisterConfig } from '../../src/domain/entities/Device2243RegisterMap';
+import type { Device2241BRegisterConfig } from '../../src/domain/entities/Device2241BRegisterMap';
 import { DATA_DIR } from './paths';
 import { logger } from './logger';
 
@@ -15,8 +16,8 @@ export interface DeviceConfig {
   name: string;
   enabled: boolean;
   slaveId: number;
-  deviceType: 'irtcc' | '2243';
-  registerConfig: TransformerRegisterConfig | Device2243RegisterConfig;
+  deviceType: 'irtcc' | '2243' | '2241b';
+  registerConfig: TransformerRegisterConfig | Device2243RegisterConfig | Device2241BRegisterConfig;
 }
 
 export interface GatewayConfig {

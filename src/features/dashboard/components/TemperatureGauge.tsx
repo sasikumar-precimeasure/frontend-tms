@@ -1,28 +1,31 @@
 import { useCountUp } from '../hooks/useCountUp';
 
-const SIZE = 180;
-const STROKE = 14;
-const RADIUS = (SIZE - STROKE) / 2;
 // 270° sweep (a gauge dial, not a full ring) starting at 135° and ending at 45°.
 const SWEEP_DEG = 270;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const ARC_LENGTH = (CIRCUMFERENCE * SWEEP_DEG) / 360;
 const START_ANGLE_DEG = -225; // matches the SVG's -225deg rotation below
 const TICK_COUNT = 7; // 8 marks across the sweep, evenly spaced
-
 const TICK_ANGLES = Array.from({ length: TICK_COUNT + 1 }, (_, i) => START_ANGLE_DEG + (SWEEP_DEG * i) / TICK_COUNT);
 
-function tickLine(angleDeg: number) {
+// Full size for the IRTCC/2243 headline gauges; compact for the 2241B's
+// per-channel gauges, where many sit on one page.
+function geometry(compact: boolean) {
+  const size = compact ? 112 : 180;
+  const stroke = compact ? 9 : 14;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  return { size, stroke, radius, circumference, arcLength: (circumference * SWEEP_DEG) / 360 };
+}
+
+function tickLine(angleDeg: number, g: ReturnType<typeof geometry>) {
   const rad = (angleDeg * Math.PI) / 180;
-  const outer = RADIUS + STROKE / 2 + 2;
-  const inner = RADIUS - STROKE / 2 - 4;
-  const cx = SIZE / 2;
-  const cy = SIZE / 2;
+  const outer = g.radius + g.stroke / 2 + 2;
+  const inner = g.radius - g.stroke / 2 - 3;
+  const c = g.size / 2;
   return {
-    x1: cx + inner * Math.cos(rad),
-    y1: cy + inner * Math.sin(rad),
-    x2: cx + outer * Math.cos(rad),
-    y2: cy + outer * Math.sin(rad),
+    x1: c + inner * Math.cos(rad),
+    y1: c + inner * Math.sin(rad),
+    x2: c + outer * Math.cos(rad),
+    y2: c + outer * Math.sin(rad),
   };
 }
 
@@ -71,12 +74,15 @@ interface TemperatureGaugeProps {
   max: number;
   unavailable?: boolean;
   tone?: GaugeTone;
+  compact?: boolean;
 }
 
 // Animated arc gauge for a live temperature reading - a circular, dial-style
 // counterpart to ReadingTile's flat fill-bar, reserved for the two headline
 // readings (OTI/WTI) rather than every stat on the page.
-export function TemperatureGauge({ label, value, unit, min, max, unavailable, tone }: TemperatureGaugeProps) {
+export function TemperatureGauge({ label, value, unit, min, max, unavailable, tone, compact = false }: TemperatureGaugeProps) {
+  const g = geometry(compact);
+  const { size: SIZE, stroke: STROKE, radius: RADIUS, circumference: CIRCUMFERENCE, arcLength: ARC_LENGTH } = g;
   const displayValue = useCountUp(value);
   const percent =
     value !== null ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
@@ -87,7 +93,7 @@ export function TemperatureGauge({ label, value, unit, min, max, unavailable, to
   const rounded = displayValue === null ? null : Math.round(displayValue * 10) / 10;
 
   return (
-    <div className={`relative flex flex-col items-center gap-1 px-4 py-4 rounded-lg border card-hover ${tone ? '' : 'bg-surface-0 border-surface-200'}`}
+    <div className={`relative flex flex-col items-center gap-1 ${compact ? 'px-3 py-2.5' : 'px-4 py-4'} rounded-lg border card-hover ${tone ? '' : 'bg-surface-0 border-surface-200'}`}
       style={tone ? tintStyle(TINT_HEX[tone]) : undefined}
     >
       <span className="relative self-start text-[11px] font-semibold uppercase tracking-wider text-surface-600">
@@ -97,7 +103,7 @@ export function TemperatureGauge({ label, value, unit, min, max, unavailable, to
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
           <g opacity={unavailable ? 0.4 : 0.8}>
             {TICK_ANGLES.map((angle, i) => {
-              const { x1, y1, x2, y2 } = tickLine(angle);
+              const { x1, y1, x2, y2 } = tickLine(angle, g);
               return (
                 <line
                   key={i}
@@ -139,12 +145,12 @@ export function TemperatureGauge({ label, value, unit, min, max, unavailable, to
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className={`font-mono tabular-nums text-4xl font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : value === null ? 'text-surface-900' : ''}`}
+            className={`font-mono tabular-nums ${compact ? 'text-2xl' : 'text-4xl'} font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : value === null ? 'text-surface-900' : ''}`}
             style={!unavailable && value !== null ? { color } : undefined}
           >
             {rounded === null ? (unavailable ? 'N/A' : '—') : rounded.toFixed(1)}
           </span>
-          {rounded !== null && unit && <span className="text-sm font-medium text-surface-400">{unit}</span>}
+          {rounded !== null && unit && <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-surface-400`}>{unit}</span>}
         </div>
       </div>
     </div>

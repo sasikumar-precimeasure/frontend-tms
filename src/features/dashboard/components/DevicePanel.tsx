@@ -7,14 +7,18 @@ import type { RegisterOffsetMap, TransformerRegisterConfig } from '../../../doma
 import { mapRegistersToReadings } from '../../../domain/entities/TransformerRegisterMap';
 import type { Device2243RegisterConfig } from '../../../domain/entities/Device2243RegisterMap';
 import { map2243RegistersToReadings } from '../../../domain/entities/Device2243RegisterMap';
+import type { Device2241BRegisterConfig } from '../../../domain/entities/Device2241BRegisterMap';
+import { map2241BRegistersToReadings, temperatureDivisorOf } from '../../../domain/entities/Device2241BRegisterMap';
 import { writeRegisterAsync } from '../slice';
 import { recordAuditEventAsync } from '../../auditLog/slice';
 import { clearPendingDrawerTarget } from '../../notifications/slice';
 import { useValueFlash } from '../hooks/useValueFlash';
 import { TemperatureGauge } from './TemperatureGauge';
+import { ReadingTile } from './ReadingTile';
 import type { GaugeTone } from './TemperatureGauge';
 import { DevicePanelSettingsDrawer } from './DevicePanelSettingsDrawer';
 import { Device2243Panel } from './Device2243Panel';
+import { Device2241BPanel } from './Device2241BPanel';
 
 // Rough operating band for the temperature fill bar - a purely visual cue,
 // not a real alarm threshold (those aren't wired up yet).
@@ -28,70 +32,6 @@ const TEMP_MAX_C = 150;
 // entirely unless its own props changed. This was the cause of clicking
 // e.g. AVR Mode appearing to flicker/update the whole panel.
 
-const ReadingTile = memo(function ReadingTile({
-  label,
-  value,
-  unit,
-  unavailable,
-  showFill,
-  onReset,
-  resetDisabled,
-  resetting,
-}: {
-  label: string;
-  value: number | null;
-  unit?: string;
-  unavailable?: boolean;
-  showFill?: boolean;
-  // Optional Reset button in the tile's top-right (e.g. OTI/WTI Max).
-  onReset?: () => void;
-  resetDisabled?: boolean;
-  resetting?: boolean;
-}) {
-  const flashing = useValueFlash(value);
-  const fillPercent =
-    showFill && value !== null
-      ? Math.max(0, Math.min(100, ((value - TEMP_MIN_C) / (TEMP_MAX_C - TEMP_MIN_C)) * 100))
-      : null;
-
-  return (
-    <div
-      className={`relative flex flex-col gap-1 px-4 py-3 bg-surface-0 rounded-lg border overflow-hidden ${unavailable ? 'border-status-critical/30' : 'border-surface-200'} ${flashing ? 'animate-value-flash' : ''}`}
-    >
-      {fillPercent !== null && (
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 bg-primary/10 transition-[height] duration-700 ease-out"
-          style={{ height: `${fillPercent}%` }}
-        />
-      )}
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-surface-500">
-          {label}
-        </span>
-        {onReset && (
-          <button
-            type="button"
-            onClick={onReset}
-            disabled={resetDisabled || resetting}
-            aria-label={`Reset ${label}`}
-            className="px-2 py-0.5 text-[11px] font-semibold rounded-md border border-surface-300 text-surface-600 hover:bg-surface-100 hover:text-surface-800 transition disabled:opacity-40 disabled:pointer-events-none"
-          >
-            {resetting ? 'Resetting…' : 'Reset'}
-          </button>
-        )}
-      </div>
-      <span
-        className={`relative font-mono tabular-nums text-2xl font-semibold transition-colors duration-300 ${unavailable ? 'text-status-critical/60' : 'text-surface-900'}`}
-      >
-        {value === null ? (unavailable ? 'N/A' : '—') : value}
-        {value !== null && unit && (
-          <span className="text-base font-medium text-surface-400 ml-0.5">{unit}</span>
-        )}
-      </span>
-    </div>
-  );
-});
 
 const TemperatureGaugeTile = memo(function TemperatureGaugeTile({
   label,
@@ -450,17 +390,19 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
   const isByteCountMismatch = readState?.errorMessage?.includes('Unexpected byte count') ?? false;
   const hasReadError = Boolean(readState?.errorMessage);
   const is2243 = device.deviceType === '2243';
+  const is2241b = device.deviceType === '2241b';
+  const isIrtcc = !is2243 && !is2241b;
 
   // SubDevice.deviceType/registerConfig aren't a true TS discriminated union
   // (registerConfig's type isn't keyed off deviceType), so this cast is safe
   // only because of the is2243 runtime check - never read `offsets`/`readings`
   // below when is2243 is true (see the 2243 render branch further down,
   // which uses its own config2243/readings2243 instead).
-  const offsets = is2243 ? null : (device.registerConfig.offsets as RegisterOffsetMap);
+  const offsets = isIrtcc ? (device.registerConfig.offsets as RegisterOffsetMap) : null;
   const readings = mapRegistersToReadings(
-    is2243 ? null : (readState?.registers ?? null),
+    isIrtcc ? (readState?.registers ?? null) : null,
     offsets ?? ({} as RegisterOffsetMap),
-    is2243 ? undefined : (device.registerConfig as TransformerRegisterConfig).scaling
+    isIrtcc ? (device.registerConfig as TransformerRegisterConfig).scaling : undefined
   );
 
   const avrModeKey = `${trId}:${device.id}:avr-mode`;
@@ -604,17 +546,14 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
   // after every hook above (rules-of-hooks requires the same hooks run every
   // render regardless of device type) - the hooks' own values (offsets,
   // readings, writeAvrControl, etc.) are simply unused on this path.
-  if (is2243) {
-    const config2243 = device.registerConfig as Device2243RegisterConfig;
-    const readings2243 = map2243RegistersToReadings(
-      readState?.registers ?? null,
-      config2243.offsets
-    );
+  if (is2243 || is2241b) {
+    const config2243 = is2243 ? (device.registerConfig as Device2243RegisterConfig) : null;
+    const config2241b = is2241b ? (device.registerConfig as Device2241BRegisterConfig) : null;
     return (
-      <div className="max-w-5xl mx-auto px-6 py-6 space-y-5">
+      <div className={`${is2241b ? 'max-w-6xl' : 'max-w-5xl'} mx-auto px-6 py-6 space-y-5`}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-primary">
-            <span className="w-1 h-6 rounded-full bg-primary" aria-hidden />
+          {/* Device name as a solid button-style badge so it stands out clearly. */}
+          <h2 className="inline-flex items-center px-4 py-1.5 rounded-md bg-teal-600 text-white text-lg font-bold tracking-tight shadow-sm">
             {device.name}
           </h2>
         </div>
@@ -635,18 +574,38 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
             {readState.errorMessage}
           </div>
         )}
-        <fieldset disabled={!canControl} className="min-w-0">
-          <Device2243Panel
+        {config2243 && (
+          <fieldset disabled={!canControl} className="min-w-0">
+            <Device2243Panel
+              trId={trId}
+              clientId={clientId}
+              slaveId={device.slaveId}
+              deviceId={device.id}
+              startAddress={config2243.startAddress}
+              offsets={config2243.offsets}
+              readings={map2243RegistersToReadings(readState?.registers ?? null, config2243.offsets)}
+              unavailable={hasReadError}
+            />
+          </fieldset>
+        )}
+        {config2241b && (
+          <Device2241BPanel
             trId={trId}
             clientId={clientId}
             slaveId={device.slaveId}
             deviceId={device.id}
-            startAddress={config2243.startAddress}
-            offsets={config2243.offsets}
-            readings={readings2243}
-            unavailable={hasReadError}
+            startAddress={config2241b.startAddress}
+            offsets={config2241b.offsets}
+            readings={map2241BRegistersToReadings(
+              readState?.registers ?? null,
+              config2241b.offsets,
+              temperatureDivisorOf(config2241b)
+            )}
+            unavailable={hasReadError || !readState?.registers}
+            canControl={canControl}
+            isConnected={isConnected}
           />
-        </fieldset>
+        )}
       </div>
     );
   }
@@ -655,8 +614,8 @@ export const DevicePanel = ({ trId, clientId, isConnected, device }: DevicePanel
     <div className="px-6 py-6 flex flex-col lg:flex-row lg:items-start gap-5">
       <div className="flex-1 min-w-0 space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-primary">
-            <span className="w-1 h-6 rounded-full bg-primary" aria-hidden />
+          {/* Device name as a solid button-style badge so it stands out clearly. */}
+          <h2 className="inline-flex items-center px-4 py-1.5 rounded-md bg-teal-600 text-white text-lg font-bold tracking-tight shadow-sm">
             {device.name}
           </h2>
           <button

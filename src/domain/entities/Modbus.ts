@@ -49,7 +49,7 @@ export interface GatewayServiceDevice {
   name: string;
   enabled: boolean;
   slaveId: number;
-  deviceType: 'irtcc' | '2243';
+  deviceType: 'irtcc' | '2243' | '2241b';
   registerConfig: unknown;
   [extra: string]: unknown;
 }

@@ -52,7 +52,7 @@ interface SetpointRowProps {
 // a live write-on-change - Form1.txt validates client-side before writing
 // (MsgBox("Please check the value")) and only sends the write on the
 // button click.
-function SetpointRow({ label, unit, min, max, currentValue, unavailable, isWriting, onSubmit }: SetpointRowProps) {
+export function SetpointRow({ label, unit, min, max, currentValue, unavailable, isWriting, onSubmit }: SetpointRowProps) {
   const [draft, setDraft] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 

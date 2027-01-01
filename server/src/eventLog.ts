@@ -14,7 +14,13 @@ import {
   type DashboardReadings,
   type TransformerRegisterConfig,
 } from '../../src/domain/entities/TransformerRegisterMap';
-import { allGateways, type TmsConfig } from './config';
+import {
+  map2241BRegistersToReadings,
+  temperatureDivisorOf,
+  type Device2241BReadings,
+  type Device2241BRegisterConfig,
+} from '../../src/domain/entities/Device2241BRegisterMap';
+import { allGateways, type DeviceConfig, type TmsConfig } from './config';
 import type { Poller } from './poller';
 import { logger } from './logger';
 import { BACKEND_URL, INGEST_KEY } from './env';
@@ -56,8 +62,6 @@ interface SignalReading {
 const onOff = (value: boolean | null) => (value === null ? null : value ? 'ON' : 'OFF');
 
 // Every on/off (or mode) signal the Event Log follows for an IRTCC device.
-// 2243 devices only report temperatures and setpoints, so for them only
-// communication is followed.
 export function irtccSignals(r: DashboardReadings): SignalReading[] {
   const signals: SignalReading[] = ANNUNCIATION_TILES.map((tile, i) => ({
     signal: `ANN_${tile.word}_${tile.bit}`,
@@ -80,6 +84,40 @@ export function irtccSignals(r: DashboardReadings): SignalReading[] {
     { signal: 'OPERATION_MODE', label: 'Operation Mode', state: r.operationMode ? r.operationMode.toUpperCase() : null }
   );
   return signals;
+}
+
+// 2241B: Auto/Manual, each channel's enable checkbox, and each enabled
+// channel's raw Status Register value (its meaning isn't documented yet, so
+// any change of the number is logged).
+export function device2241BSignals(r: Device2241BReadings): SignalReading[] {
+  const signals: SignalReading[] = [
+    { signal: 'AUTO_MODE', label: 'Mode', state: r.autoMode === null ? null : r.autoMode ? 'AUTO' : 'MANUAL' },
+  ];
+  for (const ch of r.channels) {
+    signals.push({
+      signal: `CH${ch.channel}_ENABLED`,
+      label: `CH${ch.channel} Channel`,
+      state: ch.enabled === null ? null : ch.enabled ? 'ENABLED' : 'DISABLED',
+    });
+    signals.push({
+      signal: `CH${ch.channel}_STATUS`,
+      label: `CH${ch.channel} Status`,
+      state: ch.enabled && ch.status !== null ? `STATUS ${ch.status}` : null,
+    });
+  }
+  return signals;
+}
+
+function signalsFor(device: DeviceConfig, registers: number[]): SignalReading[] | null {
+  if (device.deviceType === 'irtcc') {
+    const { offsets, scaling } = device.registerConfig as TransformerRegisterConfig;
+    return irtccSignals(mapRegistersToReadings(registers, offsets, scaling));
+  }
+  if (device.deviceType === '2241b') {
+    const config = device.registerConfig as Device2241BRegisterConfig;
+    return device2241BSignals(map2241BRegistersToReadings(registers, config.offsets, temperatureDivisorOf(config)));
+  }
+  return null; // 2243: temperatures and setpoints only - communication is still followed
 }
 
 interface DeviceState {
@@ -151,12 +189,11 @@ export class EventLog {
           state.communication = communication;
         }
 
-        if (device.deviceType !== 'irtcc' || !online || !live?.registers || !live.lastSuccessAt) continue;
+        if (device.deviceType === '2243' || !online || !live?.registers || !live.lastSuccessAt) continue;
         if (live.lastSuccessAt === state.lastProcessedReadAt) continue; // same reading as last check
         state.lastProcessedReadAt = live.lastSuccessAt;
 
-        const { offsets, scaling } = device.registerConfig as TransformerRegisterConfig;
-        for (const { signal, label, state: value } of irtccSignals(mapRegistersToReadings(live.registers, offsets, scaling))) {
+        for (const { signal, label, state: value } of signalsFor(device, live.registers) ?? []) {
           if (value === null) continue;
           const previous = state.signals.get(signal);
           state.signals.set(signal, value);

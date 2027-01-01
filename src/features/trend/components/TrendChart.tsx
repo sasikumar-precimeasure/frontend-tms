@@ -70,7 +70,7 @@ function Swatch({ def }: { def: TrendMetricDef }) {
         stroke={def.color}
         strokeWidth={2}
         strokeLinecap="round"
-        strokeDasharray={def.dashed ? '4 3' : undefined}
+        strokeDasharray={def.dash ?? (def.dashed ? '4 3' : undefined)}
       />
     </svg>
   );
@@ -186,7 +186,9 @@ export function TrendChart({ trend, visibleMetrics }: TrendChartProps) {
                     tick={{ fontSize: 11, fill: 'var(--color-surface-500)' }}
                     stroke="var(--trend-grid)"
                   />
+                  {/* The 60 / 80 °C bands are the OTI/WTI ones; a 2241B has its own Alarm/Trip setpoints. */}
                   {panel.key === 'temperature' &&
+                    trend.deviceType !== 'DEVICE_2241B' &&
                     TEMP_BAND_LINES.map((y) => (
                       <ReferenceLine key={y} y={y} stroke="var(--color-surface-300)" strokeDasharray="2 4" ifOverflow="hidden" />
                     ))}
@@ -200,7 +202,7 @@ export function TrendChart({ trend, visibleMetrics }: TrendChartProps) {
                       type="monotone"
                       stroke={def.color}
                       strokeWidth={2}
-                      strokeDasharray={def.dashed ? '6 4' : undefined}
+                      strokeDasharray={def.dash ?? (def.dashed ? '6 4' : undefined)}
                       dot={false}
                       activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-surface-0)' }}
                       connectNulls={false}

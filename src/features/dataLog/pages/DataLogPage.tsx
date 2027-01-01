@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/store/hooks';
 import { fetchDataLogTopologyAsync, fetchDataLogPageAsync, exportDataLogAsync } from '../slice';
-import type { IrtccDataLogRow, Device2243DataLogRow, PagedDataLog } from '../slice';
+import type { IrtccDataLogRow, Device2243DataLogRow, Device2241BDataLogRow, DataLogDeviceType, PagedDataLog } from '../slice';
 import { buildDeviceOptions, formatShortDate, groupTransformers } from '../transformerGroups';
 
 const PAGE_SIZE = 25;
@@ -58,6 +58,29 @@ const DEVICE2243_COLUMNS: { header: string; render: (r: Device2243DataLogRow) =>
   { header: 'Relay Delay', render: (r) => formatNumber(r.relayDelay) },
 ];
 
+const DEVICE2241B_BASE_COLUMNS: { header: string; render: (r: Device2241BDataLogRow) => string }[] = [
+  { header: 'Mode', render: (r) => (r.autoMode === null ? '—' : r.autoMode ? 'Auto' : 'Manual') },
+  { header: 'Alarm SP °C', render: (r) => formatNumber(r.alarmSetpoint) },
+  { header: 'Trip SP °C', render: (r) => formatNumber(r.tripSetpoint) },
+];
+
+// 2241B: a temperature column for every channel enabled in any row shown
+// (a disabled channel's cell shows "—"); the Excel export has all 16.
+function device2241bColumns(rows: Device2241BDataLogRow[]) {
+  const channels = new Set<number>();
+  rows.forEach((r) => r.channels.forEach((c) => c.enabled && channels.add(c.channel)));
+  const channelColumns = [...channels]
+    .sort((a, b) => a - b)
+    .map((ch) => ({
+      header: `CH${ch} °C`,
+      render: (r: Device2241BDataLogRow) => {
+        const c = r.channels.find((x) => x.channel === ch);
+        return c?.enabled ? formatNumber(c.temperature) : '—';
+      },
+    }));
+  return [...channelColumns, ...DEVICE2241B_BASE_COLUMNS];
+}
+
 // Settings > Data Log - browses and exports the historical readings the
 // 1-minute ingestion push has stored (see TmsAppLayout's readings-push
 // effect and tms-backend's ReadingIngestController). Visual structure
@@ -92,7 +115,9 @@ export function DataLogPage() {
   const [isLoadingRows, setIsLoadingRows] = useState(false);
   const [rowsError, setRowsError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [result, setResult] = useState<PagedDataLog<IrtccDataLogRow> | PagedDataLog<Device2243DataLogRow> | null>(null);
+  const [result, setResult] = useState<
+    PagedDataLog<IrtccDataLogRow> | PagedDataLog<Device2243DataLogRow> | PagedDataLog<Device2241BDataLogRow> | null
+  >(null);
 
   useEffect(() => {
     dispatch(fetchDataLogTopologyAsync())
@@ -122,7 +147,7 @@ export function DataLogPage() {
   // just called setSelectedDeviceId(...) would otherwise read the stale
   // pre-update value, since the derived `selectedDevice` doesn't reflect a
   // state update until the next render.
-  const load = (device: { id: string; deviceType: 'IRTCC' | 'DEVICE_2243' } | undefined, targetPage: number) => {
+  const load = (device: { id: string; deviceType: DataLogDeviceType } | undefined, targetPage: number) => {
     if (!device) return;
     if (fromDate > toDate) {
       setDateError('"From" date must be on or before "To" date');
@@ -208,8 +233,11 @@ export function DataLogPage() {
   };
 
   const isIrtcc = selectedDevice?.deviceType === 'IRTCC';
-  const columns = isIrtcc ? IRTCC_COLUMNS : DEVICE2243_COLUMNS;
-  const allRows = (result?.items ?? []) as (IrtccDataLogRow | Device2243DataLogRow)[];
+  const is2241b = selectedDevice?.deviceType === 'DEVICE_2241B';
+  const allRows = (result?.items ?? []) as (IrtccDataLogRow | Device2243DataLogRow | Device2241BDataLogRow)[];
+  const columns = (
+    isIrtcc ? IRTCC_COLUMNS : is2241b ? device2241bColumns(allRows as Device2241BDataLogRow[]) : DEVICE2243_COLUMNS
+  ) as { header: string; render: (r: never) => string }[];
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -219,7 +247,7 @@ export function DataLogPage() {
       return haystack.includes(query);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allRows, search, isIrtcc]);
+  }, [allRows, search, isIrtcc, is2241b]);
 
   const hasActiveFilters = search !== '' || fromDate !== daysAgoIso(7) || toDate !== todayIso();
 

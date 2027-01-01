@@ -23,6 +23,24 @@ D2243_SEED[87] = 10;
 // below can't push it to "Open".
 IRTCC_SEED[20] = 11000;
 
+// 2241B 16-channel temperature scanner (addresses 0..77), answered instead
+// of the 2243 map by slave ID 6 (as on the device's sample sheet) and 30-39.
+// Values are the sample sheet's: CH1-CH6 enabled (mask 0b111111), channel
+// temperature x100 (3251 = 32.51 °C).
+const D2241B_SLAVES = new Set([6, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
+const D2241B_SEED = new Array(78).fill(0);
+[1, 50, 5, 100, 5, 150, 5].forEach((v, i) => (D2241B_SEED[i] = v)); // Auto, Fan, FanDiff, Alarm, AlarmDiff, Trip, TripDiff
+D2241B_SEED[13] = 2; // Scan Speed
+D2241B_SEED[14] = 6; // Current output channel
+D2241B_SEED[15] = 15; D2241B_SEED[16] = 10; D2241B_SEED[17] = 5; // relay delays
+D2241B_SEED[21] = 0b111111; // Channel Enable/Disable
+D2241B_SEED[28] = 6; D2241B_SEED[29] = 1; // Slave ID, Baud Rate
+[3251, 3265, 3289, 3261, 3266, 3021].forEach((t, i) => {
+  D2241B_SEED[30 + i * 3] = t;
+  D2241B_SEED[31 + i * 3] = t + 40; // Temp MAX
+  D2241B_SEED[32 + i * 3] = i === 5 ? 0 : 3; // Status
+});
+
 // Register indices that drift over time (temperatures/voltages in the seed data).
 // Tap position (15) is handled separately: it must stay within 1..max (16),
 // otherwise the dashboard correctly shows "Open".
@@ -41,7 +59,12 @@ function bankFor(port, slaveId) {
     const regs = new Map();
     const offset = ports.indexOf(port) * 15 + slaveId;
     IRTCC_SEED.forEach((v, i) => regs.set(IRTCC_BASE + i, v && IRTCC_LIVE.includes(i) ? v + offset : v));
-    D2243_SEED.forEach((v, i) => regs.set(i, v === undefined ? 0 : D2243_LIVE.includes(i) ? v + offset : v));
+    if (D2241B_SLAVES.has(slaveId)) {
+      regs.is2241b = true;
+      D2241B_SEED.forEach((v, i) => regs.set(i, v));
+    } else {
+      D2243_SEED.forEach((v, i) => regs.set(i, v === undefined ? 0 : D2243_LIVE.includes(i) ? v + offset : v));
+    }
     // Start each transformer on a different but valid tap.
     regs.set(TAP_ADDR, 1 + (offset % (regs.get(TAP_MAX_ADDR) || 16)));
     byPort.set(slaveId, regs);
@@ -77,6 +100,17 @@ setInterval(() => {
         const tap = regs.get(TAP_ADDR) ?? 1;
         const step = tap >= max ? -1 : tap <= 1 ? 1 : Math.random() < 0.5 ? -1 : 1;
         regs.set(TAP_ADDR, tap + step);
+      }
+      // 2241B: enabled channels' temperatures drift a little, MAX follows.
+      if (regs.is2241b) {
+        const mask = regs.get(21) ?? 0;
+        for (let ch = 0; ch < 16; ch++) {
+          if (!((mask >> ch) & 1)) continue;
+          const t = Math.max(1000, (regs.get(30 + ch * 3) ?? 3000) + Math.round((Math.random() - 0.5) * 20));
+          regs.set(30 + ch * 3, t);
+          if (t > (regs.get(31 + ch * 3) ?? 0)) regs.set(31 + ch * 3, t);
+        }
+        continue;
       }
       for (const i of D2243_LIVE) {
         const v = regs.get(i) ?? 0;

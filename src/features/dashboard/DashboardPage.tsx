@@ -40,17 +40,17 @@ const DashboardPage = () => {
       gateway.subDevices.filter((d) => d.enabled).map((device) => ({ device, gateway }))
     ) ?? [];
   const devices = deviceEntries.map((entry) => entry.device);
-  const configuredGateways = selectedTr?.gateways.filter((gw) => gw.ipAddress.trim() !== '') ?? [];
-  const allGatewaysConnected = configuredGateways.length > 0 && configuredGateways.every((gw) => gw.isConnected);
-  // Aggregate status for the header ring: any gateway still connecting wins
-  // (most "in progress" looking), then any error, then connected/disconnected.
-  const aggregateStatus = configuredGateways.some((gw) => gw.status === 'connecting')
-    ? 'connecting'
-    : configuredGateways.some((gw) => gw.status === 'error')
-      ? 'error'
-      : allGatewaysConnected
-        ? 'connected'
-        : 'disconnected';
+  // Connection status of a transformer for its button's ring: any gateway
+  // still connecting wins (most "in progress" looking), then any error, then
+  // connected / disconnected.
+  const statusOf = (tr: (typeof transformers)[number]) => {
+    const configured = tr.gateways.filter((gw) => gw.ipAddress.trim() !== '');
+    if (configured.some((gw) => gw.status === 'connecting')) return 'connecting';
+    if (configured.some((gw) => gw.status === 'error')) return 'error';
+    return configured.length > 0 && configured.every((gw) => gw.isConnected) ? 'connected' : 'disconnected';
+  };
+
+  const allGatewaysConnected = selectedTr ? statusOf(selectedTr) === 'connected' : false;
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -92,6 +92,7 @@ const DashboardPage = () => {
     scrollerRef.current?.scrollTo({ left: 0 });
   }, [selectedTrId]);
 
+
   const activeDevice = devices[activeIndex];
 
   return (
@@ -103,7 +104,7 @@ const DashboardPage = () => {
           <label className="text-[11px] font-semibold uppercase tracking-wider text-surface-500 shrink-0">
             Transformer
           </label>
-          <div className="status-ring" data-status={selectedTr ? aggregateStatus : 'disconnected'}>
+          <div className="status-ring" data-status={selectedTr ? statusOf(selectedTr) : 'disconnected'}>
             <select
               value={selectedTrId}
               onChange={(e) => setSelectedTrId(e.target.value)}

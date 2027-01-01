@@ -74,7 +74,7 @@ export const TmsAppLayout = () => {
       for (const tr of state.connectionSettings.transformers) {
         for (const gw of tr.gateways) {
           for (const device of gw.subDevices) {
-            if (!device.enabled || device.deviceType === '2243') continue;
+            if (!device.enabled || device.deviceType !== 'irtcc') continue;
 
             const readingKey = `${tr.id}:${device.id}`;
             const registers = state.dashboard.readingsByTrId[readingKey]?.registers ?? null;

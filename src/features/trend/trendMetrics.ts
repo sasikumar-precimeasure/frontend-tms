@@ -7,9 +7,10 @@ export type TrendMetric =
   | 'WTI_TEMPERATURE_MAX'
   | 'TAP_POSITION'
   | 'PT_VOLTAGE'
-  | 'ACTUAL_PT_VOLTAGE';
+  | 'ACTUAL_PT_VOLTAGE'
+  | `CH${number}_TEMPERATURE`;
 
-export type TrendDeviceType = 'IRTCC' | 'DEVICE_2243';
+export type TrendDeviceType = 'IRTCC' | 'DEVICE_2243' | 'DEVICE_2241B';
 
 // Metrics sharing a unit share one chart panel (one y-scale per panel -
 // never two scales on one plot); a panel only renders when one of its
@@ -25,6 +26,9 @@ export interface TrendMetricDef {
   // line keeps its color whatever else is selected).
   color: string;
   dashed?: boolean;
+  // Explicit dash pattern (overrides `dashed`) - lets channels beyond the
+  // seventh reuse a hue with a different line style.
+  dash?: string;
   deviceTypes: TrendDeviceType[];
 }
 
@@ -36,6 +40,20 @@ export const TREND_METRICS: TrendMetricDef[] = [
   { key: 'PT_VOLTAGE', label: 'PT Secondary Voltage', unit: 'V', panel: 'ptVoltage', color: 'var(--trend-series-6)', deviceTypes: ['IRTCC'] },
   { key: 'ACTUAL_PT_VOLTAGE', label: 'Actual PT Voltage', unit: 'kV', panel: 'actualPtVoltage', color: 'var(--trend-series-7)', deviceTypes: ['IRTCC'] },
   { key: 'TAP_POSITION', label: 'Tap Position', unit: '', panel: 'tapPosition', color: 'var(--trend-series-5)', deviceTypes: ['IRTCC'] },
+  // 2241B channels: 7 validated hues; CH1-7 solid, CH8-14 dashed, CH15-16
+  // dotted, so every channel stays distinguishable without inventing hues.
+  ...Array.from({ length: 16 }, (_, i): TrendMetricDef => {
+    const n = i + 1;
+    return {
+      key: `CH${n}_TEMPERATURE`,
+      label: `CH${n}`,
+      unit: '°C',
+      panel: 'temperature',
+      color: `var(--trend-series-${(i % 7) + 1})`,
+      dash: n <= 7 ? undefined : n <= 14 ? '6 4' : '2 3',
+      deviceTypes: ['DEVICE_2241B'],
+    };
+  }),
 ];
 
 export const TREND_PANELS: { key: TrendPanel; title: string; unit: string }[] = [
@@ -46,6 +64,12 @@ export const TREND_PANELS: { key: TrendPanel; title: string; unit: string }[] = 
 ];
 
 export const DEFAULT_TREND_METRICS: TrendMetric[] = ['OTI_TEMPERATURE', 'WTI_TEMPERATURE'];
+
+// What's ticked when a device is first picked: OTI/WTI, or for a 2241B its
+// first three channels (the client's unit uses CH1-CH3).
+export function defaultMetricsFor(deviceType: TrendDeviceType | undefined): TrendMetric[] {
+  return deviceType === 'DEVICE_2241B' ? ['CH1_TEMPERATURE', 'CH2_TEMPERATURE', 'CH3_TEMPERATURE'] : DEFAULT_TREND_METRICS;
+}
 
 // Same cap as tms-backend's GetTrendUseCase.MAX_RANGE.
 export const TREND_MAX_RANGE_DAYS = 90;

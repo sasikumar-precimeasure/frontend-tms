@@ -5,6 +5,8 @@ import type { RegisterOffsetMap, TransformerRegisterConfig } from '../../domain/
 import { actualPtMultiplierOf, DEFAULT_REGISTER_CONFIG, DEFAULT_REGISTER_SCALING } from '../../domain/entities/TransformerRegisterMap';
 import type { Device2243OffsetMap } from '../../domain/entities/Device2243RegisterMap';
 import { DEFAULT_2243_REGISTER_CONFIG } from '../../domain/entities/Device2243RegisterMap';
+import type { Device2241BOffsetMap, Device2241BRegisterConfig } from '../../domain/entities/Device2241BRegisterMap';
+import { DEFAULT_2241B_REGISTER_CONFIG } from '../../domain/entities/Device2241BRegisterMap';
 import type { MailThresholds } from '../../domain/entities/MailSettings';
 import { DEFAULT_MAIL_THRESHOLDS } from '../../domain/entities/MailSettings';
 import type { GatewayServiceConfig } from '../../domain/entities/Modbus';
@@ -27,9 +29,26 @@ function cloneDefault2243RegisterConfig() {
   };
 }
 
-function makeRegisterConfigForType(deviceType: DeviceType) {
-  return deviceType === '2243' ? cloneDefault2243RegisterConfig() : cloneDefaultRegisterConfig();
+function cloneDefault2241BRegisterConfig(): Device2241BRegisterConfig {
+  return {
+    startAddress: DEFAULT_2241B_REGISTER_CONFIG.startAddress,
+    count: DEFAULT_2241B_REGISTER_CONFIG.count,
+    offsets: { ...DEFAULT_2241B_REGISTER_CONFIG.offsets },
+    temperatureDivisor: DEFAULT_2241B_REGISTER_CONFIG.temperatureDivisor,
+  };
 }
+
+function makeRegisterConfigForType(deviceType: DeviceType) {
+  if (deviceType === '2243') return cloneDefault2243RegisterConfig();
+  if (deviceType === '2241b') return cloneDefault2241BRegisterConfig();
+  return cloneDefaultRegisterConfig();
+}
+
+const NEW_DEVICE_NAME: Record<DeviceType, string> = {
+  irtcc: 'New Device',
+  '2243': 'New 2243 Device',
+  '2241b': 'New 2241B Device',
+};
 
 function cloneDefaultMailThresholds(): MailThresholds {
   return { ...DEFAULT_MAIL_THRESHOLDS };
@@ -142,6 +161,9 @@ function migrateSubDevices(transformers: Transformer[]): Transformer[] {
         const alreadyShaped2243 = offsets ? 'otiAlarmSetpoint' in offsets : false;
         const nameSuggests2243 = /2243/.test(device.name);
 
+        if (device.deviceType === '2241b') {
+          return device; // 2241B postdates this migration - never reshape it
+        }
         if (device.deviceType === '2243' && alreadyShaped2243) {
           return device; // already correct, nothing to migrate
         }
@@ -535,7 +557,7 @@ const connectionSettingsSlice = createSlice({
         const deviceType = action.payload.deviceType ?? 'irtcc';
         const newDevice: SubDevice = {
           id: nanoid(),
-          name: deviceType === '2243' ? 'New 2243 Device' : 'New Device',
+          name: NEW_DEVICE_NAME[deviceType],
           enabled: true,
           slaveId: 1,
           deviceType,
@@ -589,7 +611,7 @@ const connectionSettingsSlice = createSlice({
         trId: string;
         gatewayId: string;
         deviceId: string;
-        field: keyof RegisterOffsetMap | keyof Device2243OffsetMap;
+        field: keyof RegisterOffsetMap | keyof Device2243OffsetMap | keyof Device2241BOffsetMap;
         offset: number;
       }>
     ) => {
@@ -626,6 +648,17 @@ const connectionSettingsSlice = createSlice({
           actualPtVoltageMultiplier: actualPtMultiplierOf({ ...current, actualPtVoltageDivisor: legacyDivisor }),
           [action.payload.field]: action.payload.value,
         };
+      }
+    },
+    // 2241B only: divisor for raw channel temperatures (default 100).
+    updateSubDevice2241BTemperatureDivisor: (
+      state,
+      action: PayloadAction<{ trId: string; gatewayId: string; deviceId: string; divisor: number }>
+    ) => {
+      const gw = findGateway(state, action.payload.trId, action.payload.gatewayId);
+      const device = gw?.subDevices.find((d) => d.id === action.payload.deviceId);
+      if (device && device.deviceType === '2241b' && action.payload.divisor > 0) {
+        (device.registerConfig as Device2241BRegisterConfig).temperatureDivisor = action.payload.divisor;
       }
     },
     updateSubDeviceMailThresholds: (
@@ -695,6 +728,7 @@ export const {
   updateSubDeviceReadConfig,
   updateSubDeviceRegisterOffset,
   updateSubDeviceScaling,
+  updateSubDevice2241BTemperatureDivisor,
   updateSubDeviceMailThresholds,
   setReadingsPushIntervalSeconds,
 } = connectionSettingsSlice.actions;

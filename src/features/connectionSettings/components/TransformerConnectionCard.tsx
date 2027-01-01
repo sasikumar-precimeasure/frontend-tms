@@ -222,7 +222,7 @@ export const TransformerConnectionCard = ({ trId, gateway }: GatewayConnectionCa
               className="w-16 px-2 py-1 text-sm font-mono border border-surface-300 rounded-md"
             />
             <span className="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide rounded-full bg-surface-100 text-surface-500">
-              {device.deviceType}
+              {device.deviceType === '2241b' ? '2241B' : device.deviceType}
             </span>
             <button
               onClick={() => {
@@ -266,6 +266,13 @@ export const TransformerConnectionCard = ({ trId, gateway }: GatewayConnectionCa
             className="text-xs font-semibold text-primary hover:text-primary-700"
           >
             + Add 2243 Device
+          </button>
+          <span className="text-surface-300">|</span>
+          <button
+            onClick={() => dispatch(addSubDevice({ trId, gatewayId: gateway.id, deviceType: '2241b' }))}
+            className="text-xs font-semibold text-primary hover:text-primary-700"
+          >
+            + Add 2241B Device
           </button>
         </div>
       </div>

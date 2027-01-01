@@ -1,9 +1,11 @@
 import type { ModbusConnectionStatus } from './Modbus';
 import type { TransformerRegisterConfig } from './TransformerRegisterMap';
 import type { Device2243RegisterConfig } from './Device2243RegisterMap';
+import type { Device2241BRegisterConfig } from './Device2241BRegisterMap';
 import type { MailThresholds } from './MailSettings';
 
-export type DeviceType = 'irtcc' | '2243';
+// '2241b' = the 2241B multi-channel temperature scanner (Device2241BRegisterMap.ts).
+export type DeviceType = 'irtcc' | '2243' | '2241b';
 
 // A sub-device shares its parent Gateway's single TCP socket and is
 // distinguished only by its Modbus slave/unit ID (RS 485 - ID), same as a
@@ -19,7 +21,7 @@ export interface SubDevice {
   enabled: boolean;
   slaveId: number;
   deviceType: DeviceType;
-  registerConfig: TransformerRegisterConfig | Device2243RegisterConfig;
+  registerConfig: TransformerRegisterConfig | Device2243RegisterConfig | Device2241BRegisterConfig;
   // Mail alert thresholds for this device (mirrors Form1.txt's per-TR
   // email_Settings/email_TR2Settings, applied per-device here instead) -
   // config only for now, see MailSettings.ts.

@@ -6,6 +6,12 @@
 // logged in here.
 import { mapRegistersToReadings, type TransformerRegisterConfig } from '../../src/domain/entities/TransformerRegisterMap';
 import { map2243RegistersToReadings, type Device2243RegisterConfig } from '../../src/domain/entities/Device2243RegisterMap';
+import {
+  map2241BRegistersToReadings,
+  temperatureDivisorOf,
+  type Device2241BReadings,
+  type Device2241BRegisterConfig,
+} from '../../src/domain/entities/Device2241BRegisterMap';
 import type { TmsConfig } from './config';
 import type { Poller } from './poller';
 import { logger } from './logger';
@@ -31,6 +37,16 @@ function withoutOpenSentinels<T extends object>(readings: T): T {
   return Object.fromEntries(Object.entries(readings).map(([key, value]) => [key, value === 'open' ? null : value])) as T;
 }
 
+// A disabled 2241B channel still has registers (usually 0), which would be
+// stored as a real 0 °C reading - send "no value" for it instead.
+function with2241BDisabledChannelsBlank(readings: Device2241BReadings, recordedAt: string) {
+  return {
+    ...readings,
+    channels: readings.channels.map((c) => (c.enabled ? c : { ...c, temperature: null, temperatureMax: null })),
+    recordedAt,
+  };
+}
+
 export function buildBatch(config: TmsConfig, poller: Poller, now: Date) {
   const recordedAt = now.toISOString();
   const fresh = (deviceId: string) => {
@@ -54,6 +70,14 @@ export function buildBatch(config: TmsConfig, poller: Poller, now: Date) {
           .map((device) => {
             const registers = fresh(device.id);
             const base = { id: device.id, name: device.name, slaveId: device.slaveId, enabled: device.enabled };
+            if (device.deviceType === '2241b') {
+              const config = device.registerConfig as Device2241BRegisterConfig;
+              return {
+                ...base,
+                deviceType: 'DEVICE_2241B' as const,
+                device2241bReading: registers ? with2241BDisabledChannelsBlank(map2241BRegistersToReadings(registers, config.offsets, temperatureDivisorOf(config)), recordedAt) : null,
+              };
+            }
             if (device.deviceType === '2243') {
               const offsets = (device.registerConfig as Device2243RegisterConfig).offsets;
               return {
@@ -103,7 +127,9 @@ export class Pusher {
     this.running = true;
     const batch = buildBatch(config, this.poller, new Date());
     const devices = batch.transformers.flatMap((tr) => tr.gateways.flatMap((gw) => gw.devices));
-    const withReading = devices.filter((d) => ('irtccReading' in d ? d.irtccReading : d.device2243Reading) !== null).length;
+    const withReading = devices.filter((d) =>
+      'irtccReading' in d ? d.irtccReading !== null : 'device2243Reading' in d ? d.device2243Reading !== null : d.device2241bReading !== null
+    ).length;
     this.status.lastAttemptAt = new Date().toISOString();
     try {
       const response = await fetch(`${BACKEND_URL}/tms/api/readings/batch`, {

@@ -349,6 +349,7 @@ function DeviceThresholdsRow({
   label,
   thresholds,
   temperatureOnly,
+  channelScanner = false,
 }: {
   trId: string;
   gatewayId: string;
@@ -357,6 +358,9 @@ function DeviceThresholdsRow({
   thresholds: MailThresholds;
   // A 2243 has no AVR or tap position - only its OTI/WTI are checked.
   temperatureOnly: boolean;
+  // A 2241B: one temperature threshold, checked on every enabled channel
+  // (stored in otiTempHigh - see EvaluateMailThresholdsUseCase).
+  channelScanner?: boolean;
 }) {
   const dispatch = useAppDispatch();
   const [draft, setDraft] = useState<MailThresholds>(thresholds);
@@ -396,9 +400,15 @@ function DeviceThresholdsRow({
     <div className="py-3 border-b border-surface-100 last:border-b-0">
       <p className="text-sm font-medium text-surface-700 mb-2">{label}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {field('otiTempHigh', 'OTI High', '°C')}
-        {field('wtiTempHigh', 'WTI High', '°C')}
-        {!temperatureOnly && (
+        {channelScanner ? (
+          field('otiTempHigh', 'Channel Temp High', '°C')
+        ) : (
+          <>
+            {field('otiTempHigh', 'OTI High', '°C')}
+            {field('wtiTempHigh', 'WTI High', '°C')}
+          </>
+        )}
+        {!temperatureOnly && !channelScanner && (
           <>
             {field('avrHigh', 'AVR High', '%')}
             {field('avrLow', 'AVR Low', '%')}
@@ -549,7 +559,8 @@ export function MailConfigurationCard() {
                   deviceId={device.id}
                   label={`${tr.name} — ${gw.name} — ${device.name}`}
                   thresholds={device.mailThresholds}
-                  temperatureOnly={device.deviceType === '2243'}
+                  temperatureOnly={device.deviceType !== 'irtcc'}
+                  channelScanner={device.deviceType === '2241b'}
                 />
               ))
             )

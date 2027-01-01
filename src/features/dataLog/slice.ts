@@ -5,10 +5,18 @@ import type { Dependencies } from '../../app/dependencies';
 // - the backend's own stored topology (kept in sync by the 1-minute
 // ingestion push), not the frontend's local Connection Settings state,
 // since the Data Log reflects what's actually been persisted server-side.
+export type DataLogDeviceType = 'IRTCC' | 'DEVICE_2243' | 'DEVICE_2241B';
+
+const DEVICE_PATH: Record<DataLogDeviceType, string> = {
+  IRTCC: 'irtcc',
+  DEVICE_2243: 'device2243',
+  DEVICE_2241B: 'device2241b',
+};
+
 export interface DataLogDevice {
   id: string;
   name: string;
-  deviceType: 'IRTCC' | 'DEVICE_2243';
+  deviceType: DataLogDeviceType;
   // Newest stored reading (null = nothing stored) - used to hide empty
   // leftovers from older setups and to label the ones that have history.
   lastReadingAt: string | null;
@@ -99,6 +107,25 @@ export interface Device2243DataLogRow {
   relayDelay: number | null;
 }
 
+// Mirrors tms-backend's DataLogDto.Device2241BReadingRowDto.
+export interface Device2241BDataLogRow {
+  recordedAt: string;
+  autoMode: boolean | null;
+  fanSetpoint: number | null;
+  fanDiff: number | null;
+  alarmSetpoint: number | null;
+  alarmDiff: number | null;
+  tripSetpoint: number | null;
+  tripDiff: number | null;
+  scanSpeed: number | null;
+  currentOutputChannel: number | null;
+  fanRelayDelay: number | null;
+  alarmRelayDelay: number | null;
+  tripRelayDelay: number | null;
+  channelEnableMask: number | null;
+  channels: { channel: number; enabled: boolean | null; temperature: number | null; temperatureMax: number | null; status: number | null }[];
+}
+
 export interface PagedDataLog<T> {
   items: T[];
   totalItems: number;
@@ -109,7 +136,7 @@ export interface PagedDataLog<T> {
 
 export interface FetchDataLogPageParams {
   deviceId: string;
-  deviceType: 'IRTCC' | 'DEVICE_2243';
+  deviceType: DataLogDeviceType;
   from: string;
   to: string;
   page: number;
@@ -117,11 +144,11 @@ export interface FetchDataLogPageParams {
 }
 
 export const fetchDataLogPageAsync = createAsyncThunk<
-  PagedDataLog<IrtccDataLogRow> | PagedDataLog<Device2243DataLogRow>,
+  PagedDataLog<IrtccDataLogRow> | PagedDataLog<Device2243DataLogRow> | PagedDataLog<Device2241BDataLogRow>,
   FetchDataLogPageParams,
   { extra: Dependencies }
 >('dataLog/fetchPage', async (params, { extra }) => {
-  const path = params.deviceType === 'IRTCC' ? 'irtcc' : 'device2243';
+  const path = DEVICE_PATH[params.deviceType];
   const response = await extra.infrastructure.apiClient.get(`/tms/api/data-log/${path}/${params.deviceId}`, {
     params: { from: params.from, to: params.to, page: params.page, pageSize: params.pageSize },
   });
@@ -135,10 +162,10 @@ export const fetchDataLogPageAsync = createAsyncThunk<
 // recordAuditEventAsync in auditLog/slice.ts.
 export const exportDataLogAsync = createAsyncThunk<
   void,
-  { deviceId: string; deviceType: 'IRTCC' | 'DEVICE_2243'; from: string; to: string; deviceName: string },
+  { deviceId: string; deviceType: DataLogDeviceType; from: string; to: string; deviceName: string },
   { extra: Dependencies }
 >('dataLog/export', async (params, { extra }) => {
-  const path = params.deviceType === 'IRTCC' ? 'irtcc' : 'device2243';
+  const path = DEVICE_PATH[params.deviceType];
   const response = await extra.infrastructure.apiClient.get(`/tms/api/data-log/${path}/${params.deviceId}/export`, {
     params: { from: params.from, to: params.to },
     responseType: 'blob',

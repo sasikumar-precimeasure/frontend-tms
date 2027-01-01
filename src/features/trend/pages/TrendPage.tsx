@@ -6,7 +6,7 @@ import { buildDeviceOptions, groupTransformers } from '../../dataLog/transformer
 import { fetchTrendAsync, fetchTrendTopologyAsync } from '../api';
 import type { TrendResponse } from '../api';
 import type { TrendMetric } from '../trendMetrics';
-import { DEFAULT_TREND_METRICS, TREND_MAX_RANGE_DAYS, metricsFor } from '../trendMetrics';
+import { DEFAULT_TREND_METRICS, TREND_MAX_RANGE_DAYS, defaultMetricsFor, metricsFor } from '../trendMetrics';
 import { TrendChart } from '../components/TrendChart';
 
 // <input type="datetime-local"> works in local time as "YYYY-MM-DDTHH:mm".
@@ -98,7 +98,7 @@ export function TrendPage() {
   const metricsForDevice = (device: DeviceOption | undefined, current: TrendMetric[]): TrendMetric[] => {
     const supported = metricsFor(device?.deviceType).map((m) => m.key);
     const kept = current.filter((m) => supported.includes(m));
-    return kept.length > 0 ? kept : DEFAULT_TREND_METRICS.filter((m) => supported.includes(m));
+    return kept.length > 0 ? kept : defaultMetricsFor(device?.deviceType).filter((m) => supported.includes(m));
   };
 
   const selectDevice = (device: DeviceOption | undefined) => {
